@@ -31,6 +31,8 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "_rlx.h"
 #include "_stub.h"
 
+#include "gl4esinit.h"
+
 int STUB_TaskControl(void)
 {
   // TODO: Support application events - this probably needs to be done in the keyboard handler.
@@ -39,6 +41,7 @@ int STUB_TaskControl(void)
 
 int main(int argc, char *argv[])
 {
+  initialize_gl4es();
   // TODO: Set up current directory.
 
   // When we finish, call SDL_Quit to make sure we're all tidied up.

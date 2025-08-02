@@ -31,8 +31,10 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "_rlx32.h"
 
 #ifndef __amigaos__
+#ifndef __EMSCRIPTEN__
 #define USE_THREAD
 #define USE_MUTEX
+#endif
 #endif
 
 #include "_rlx.h"

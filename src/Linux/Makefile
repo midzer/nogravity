@@ -1,6 +1,6 @@
-CC=gcc
-CXX=g++
-CFLAGS   = -c -g -D__LINUX__ -Werror
+CC=emcc
+CXX=em++
+CFLAGS   = -c -flto -O3 -fno-rtti -fno-exceptions -D__LINUX__
 INCLUDES = -I .. -I ../../rlx32/include -I ../../rlx32/src -I ../../rlx32/src/linux -I ../../rlx32/src/renderers/opengl -I ../../rlx32/src/renderers/opengl/linux
 LIBS     = -lpthread -lpng -lSDL2 -lopenal -lGL -logg -lvorbis -lz
 OBJS = ../../rlx32/src/systools.o \
