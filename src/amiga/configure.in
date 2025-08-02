@@ -46,15 +46,15 @@ AC_CHECK_FUNCS([atexit getcwd memmove memset mkdir pow strchr strstr strtol])
 
 # Checks for SDL.  Note that we don't use AM_PATH_SDL because it's not always
 # supported.
-AC_CHECK_PROG(HAVE_SDL_CONFIG, [sdl-config], yes)
+AC_CHECK_PROG(HAVE_SDL_CONFIG, [sdl2-config], yes)
 if test "$HAVE_SDL_CONFIG" = "yes"
 then
-  CFLAGS="`sdl-config --cflags` $CFLAGS"
-  LIBSS="`sdl-config --libs` $LIBS"
+  CFLAGS="`sdl2-config --cflags` $CFLAGS"
+  LIBSS="`sdl2-config --libs` $LIBS"
 else
-  AC_MSG_WARN([Can't find sdl-config, guessing required headers and libraries.])
+  AC_MSG_WARN([Can't find sdl2-config, guessing required headers and libraries.])
 fi
-AC_CHECK_HEADERS([SDL/SDL.h], , AC_MSG_ERROR([Can't find SDL headers.]))
+AC_CHECK_HEADERS([SDL2/SDL.h], , AC_MSG_ERROR([Can't find SDL headers.]))
 AC_CHECK_LIB([SDL], [SDL_Init], , AC_MSG_ERROR([Can't find SDL library.]))
 
 # If we're using OpenGL, test for it.
@@ -90,7 +90,7 @@ fi
 # Checks for SDL_mixer (optional).
 if test "$sound" = "sdl_mixer"
 then
-  AC_CHECK_HEADERS([SDL/SDL_mixer.h], , AC_MSG_ERROR([Can't find SDL_mixer headers for sound.]))
+  AC_CHECK_HEADERS([SDL2/SDL_mixer.h], , AC_MSG_ERROR([Can't find SDL_mixer headers for sound.]))
   AC_CHECK_LIB([SDL_mixer], [Mix_OpenAudio], , AC_MSG_ERROR([Can't find SDL_mixer library for sound.]))
 fi
 

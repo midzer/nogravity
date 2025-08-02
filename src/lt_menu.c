@@ -156,6 +156,7 @@ static SGMenu g_pMenuControl[]={
 
  SGMenu g_pMenuVideo[]={
     {g_szGmT[80], &g_SGSettings.DisplayIndex, 0, 5,  {NULL}},
+    {"Windowed", &g_SGSettings.Windowed, 0, 1, {g_szGmT[69], g_szGmT[68]}},
 	{"Vertical Sync.", &g_SGSettings.VerticalSync, 0, 1, {g_szGmT[69], g_szGmT[68]}},
 	{"Multisampling", &g_SGSettings.Multisampling, 0, 2, {"OFF","2X","4X"}},
     {"Limit FPS", &g_SGSettings.FrameSkip, 0, 2, {"70fps", "35fps", "24fps"}},
@@ -1474,7 +1475,7 @@ static int callbackNetMenu(RW_Interface *pInterface, int mode)
 		char tex[256];
         if (sNET->ReceiveData(NET_EVERYBODY, tex, 255))
         {
-            if (tex[0]=='œ')
+            if (tex[0]=='\x9C')
             {
                 g_pCurrentGame->episode = tex[1];
                 g_pCurrentGame->level[g_pCurrentGame->episode] = tex[2];

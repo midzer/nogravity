@@ -547,9 +547,6 @@ static int EnumDisplayMode(char **ModeList)
 {
 	GXDISPLAYMODEINFO *p;
 
-	int colorDepth = g_SGSettings.ColorDepth;
-	int m_nValue = g_SGSettings.DisplayIndex;
-
     g_pDisplayMode = p = GX.Client->EnumDisplayList(g_SGSettings.ColorDepth);
 
 	if (g_pDisplayMode)
@@ -593,7 +590,7 @@ static int EnumDisplayMode(char **ModeList)
 						*filter = *current;
 
 						if ((current->lWidth==g_SGSettings.ResolutionX)&&
-							(current->lHeight==g_SGSettings.ResolutionY)&&(current->BitsPerPixel==colorDepth))
+							(current->lHeight==g_SGSettings.ResolutionY)&&(current->BitsPerPixel==g_SGSettings.ColorDepth))
 							pref = n;
 
 						filter++;
@@ -606,7 +603,7 @@ static int EnumDisplayMode(char **ModeList)
 			*filter = *current;
 			MM_heap.free(g_pDisplayMode);
 			g_pDisplayMode = filtered;
-			g_SGSettings.DisplayIndex = m_nValue = pref;
+			g_SGSettings.DisplayIndex = pref;
 		}
 		{
 			int i = 0;
@@ -642,7 +639,7 @@ void NG_ChangeScreenMode(int mode)
 	static int n3DSystem;
 	int is3D = !!(GX.View.Flags&GX_CAPS_3DSYSTEM);
 
-	if (RLX.Video.Config&RLXVIDEO_Windowed)
+	if (!RLX.Video.Config&RLXVIDEO_Windowed && !g_SGSettings.Windowed)
 		mode = -1;
 
     if (g_SGSettings.Multisampling)

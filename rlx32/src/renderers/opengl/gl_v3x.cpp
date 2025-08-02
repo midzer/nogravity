@@ -29,6 +29,8 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "v3xrend.h"
 #include "sysctrl.h"
 
+#include <algorithm>
+
 #define PIPE_OPEN 1
 
 static float g_fInvZFar;
@@ -204,7 +206,7 @@ static unsigned V3XAPI ZbufferClear(rgb24_t *color, V3XSCALAR z, void *bitmap)
     return 1;
 }
 
-static unsigned V3XAPI SetState(unsigned command, uint32_t value)
+static unsigned V3XAPI SetState(unsigned command, uintptr_t value)
 {
     switch(command) {
         case V3XCMD_SETBACKGROUNDCOLOR:
@@ -508,7 +510,7 @@ static const V3XMATERIAL *pipe_pMat;
 
 #define SET_VTX() glVertex3f( fce->dispTab[i].x, fce->dispTab[i].y, 1.f - (fce->dispTab[i].z * g_fInvZFar));
 
-#define SET_DIFFUSE(i) glColor4ub(min(255, (pipe_pMat->ambient.r>>2) + xMUL8(fce->rgb[i].r, pipe_pMat->diffuse.r)), min(255, (pipe_pMat->ambient.g>>2) + xMUL8(fce->rgb[i].g, pipe_pMat->diffuse.g)), min(255, (pipe_pMat->ambient.b>>2) + xMUL8(fce->rgb[i].b, pipe_pMat->diffuse.b)), fce->rgb[i].a);
+#define SET_DIFFUSE(i) glColor4ub(std::min((unsigned int)255, (pipe_pMat->ambient.r>>2) + xMUL8(fce->rgb[i].r, pipe_pMat->diffuse.r)), std::min((unsigned int)255, (pipe_pMat->ambient.g>>2) + xMUL8(fce->rgb[i].g, pipe_pMat->diffuse.g)), std::min((unsigned int)255, (pipe_pMat->ambient.b>>2) + xMUL8(fce->rgb[i].b, pipe_pMat->diffuse.b)), fce->rgb[i].a);
 
 #define SET_CONSTANT() glColor4ub(pipe_pMat->diffuse.r, pipe_pMat->diffuse.b, pipe_pMat->diffuse.g, pipe_pMat->alpha);
 

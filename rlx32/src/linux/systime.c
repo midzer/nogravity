@@ -25,7 +25,7 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 #include <stdio.h>
-#include <SDL/SDL.h>
+#include <SDL2/SDL.h>
 #ifndef __amigaos4__
 #include <sched.h>
 #endif
@@ -120,7 +120,7 @@ void timer_Start(SYS_TIMER *tm, int iFreq, int iMinFrame)
 int32_t thread_begin(SYS_THREAD *pThread, enum SYS_THREAD_PRIORITY_ENUM priority)
 {
   pThread->nStatus = 0;
-  pThread->hThread = (void *)SDL_CreateThread((int(*)(void *))pThread->pFunc, pThread->pArgument);
+  pThread->hThread = (void *)SDL_CreateThread((int(*)(void *))pThread->pFunc, "foo", pThread->pArgument);
   if (pThread->hThread != NULL)
   {
     pThread->nStatus = 1;

@@ -42,6 +42,7 @@ typedef struct
     uint32_t	player;
     int			ResolutionX, ResolutionY, ColorDepth;
     int			ComNumber, ComTime, ComFTime;
+    uint8_t	Windowed;
     uint8_t	VolDIG, VolFX, VolMusic;
     uint8_t	VisualsFx;
 	uint8_t	Interlaced;
@@ -50,7 +51,7 @@ typedef struct
 	uint8_t	TexFiltering;
 	uint8_t	TexPOT;
 	uint8_t	VerticalSync;
-	uint8_t    Multisampling;
+	uint8_t Multisampling;
 	uint8_t	Stereo;
 	uint8_t	Language;
     uint8_t	LangCode;
@@ -85,7 +86,7 @@ typedef struct
     uint8_t	FrameSkip;
 	uint8_t	Ctrl;
 	uint8_t	MouseSensitivity;
-	uint8_t    ComPlayer;
+	uint8_t ComPlayer;
 	uint8_t	DisplayIndex;
 	uint8_t	AxisThrottle;
 	uint8_t	AxisRoll;

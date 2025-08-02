@@ -178,7 +178,9 @@ void sysConHandleInput()
 			{
 				if(strlen(m_pInput.text) < MAX_SYS_CONSOLE_TEXT-2)
 				{
-					strncat(m_pInput.text, " ", 1);
+					size_t len=strlen(m_pInput.text);
+					m_pInput.text[len]=' ';
+					m_pInput.text[len+1]='\0';
 					m_nNumSpaces++;
 				}
 			}

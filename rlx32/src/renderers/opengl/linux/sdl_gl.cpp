@@ -26,11 +26,12 @@ Linux/SDL Port: 2005 - Matt Williams
 //-------------------------------------------------------------------------
 #include <stdio.h>
 #include <stdlib.h>
-#include <SDL/SDL.h>
+#include <SDL2/SDL.h>
 #include <GL/gl.h>
 
 #include "_rlx32.h"
 #include "_rlx.h"
+#include "_nginfo.h"
 
 #include "systools.h"
 #include "gx_struc.h"
@@ -48,6 +49,7 @@ struct RLXSYSTEM *g_pRLX;
 int GL_IsSupported(const char *extension);
 
 // GL Driver Specific
+static SDL_Window *g_pWindow = NULL;
 static SDL_Surface *g_pSurface = NULL;
 static GXDISPLAYMODEINFO *g_pDisplays = NULL;
 static int g_Mode = -1;
@@ -55,7 +57,7 @@ static int g_Mode = -1;
 static void RLXAPI Flip(void)
 {
     glFinish();
-    SDL_GL_SwapBuffers();
+    SDL_GL_SwapWindow(g_pWindow);
 }
 
 static uint8_t RLXAPI *Lock(void)
@@ -69,104 +71,108 @@ static void RLXAPI Unlock(void)
 
 static GXDISPLAYMODEINFO RLXAPI *EnumDisplayList(int bpp)
 {
-  static const SDL_Rect hardcoded_mode_640_by_480 = {0, 0, 640, 480};
-  static const SDL_Rect hardcoded_mode_800_by_600 = {0, 0, 800, 600};
-  static const SDL_Rect *hardcoded_modes[] =
-  {
-    &hardcoded_mode_640_by_480,
-    &hardcoded_mode_800_by_600,
-    NULL
+  // Hardcoded fallback modes to keep
+  static const struct { int w, h; } fallback_modes[] = {
+    {640, 480},
+    {800, 600}
   };
-  const SDL_VideoInfo *vid_info;
-  SDL_PixelFormat fmts[3];
-  int num_fmts;
-  int fmt_idx;
-  SDL_Rect **modes;
-  int mode_idx;
-  GXDISPLAYMODEINFO *displays;
-  int display_idx = 0;
+  const int num_fallback_modes = sizeof(fallback_modes) / sizeof(fallback_modes[0]);
 
-  if (g_pDisplays == NULL)
+  if (g_pDisplays != NULL)
   {
-    memset(&fmts, 0, sizeof(SDL_PixelFormat));
+    // Already enumerated before — just return a copy
+    int count = 0;
+    while (g_pDisplays[count].BitsPerPixel != 0)
+      count++;
 
-    // If we're operating in windowed mode, only allow the current pixel format.
-    if (g_pRLX->Video.Config & RLXVIDEO_Windowed)
-    {
-      num_fmts = 1;
-      vid_info = SDL_GetVideoInfo();
-      memcpy(&fmts[0], vid_info->vfmt, sizeof(SDL_PixelFormat));
-    }
-    // Alternatively, in full-screen mode, allow any pixel format.
-    else
-    {
-      num_fmts = 3;
-      fmts[0].BitsPerPixel = 16;
-      fmts[0].BytesPerPixel = 2;
-      fmts[1].BitsPerPixel = 24;
-      fmts[1].BytesPerPixel = 3;
-      fmts[2].BitsPerPixel = 32;
-      fmts[2].BytesPerPixel = 4;
-    }
-
-    for (fmt_idx = 0; fmt_idx < num_fmts; fmt_idx ++)
-    {
-      modes = SDL_ListModes(&fmts[fmt_idx], SDL_OPENGL | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN));
-
-      if (modes == (SDL_Rect **)-1)
-      {
-		modes = (SDL_Rect **)hardcoded_modes;
-      }
-
-      if (modes != NULL)
-      {
-        for (mode_idx = 0; modes[mode_idx] != NULL ; mode_idx ++)
-        {
-          display_idx ++;
-        }
-      }
-    }
-
-    g_pDisplays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
-
-    display_idx = 0;
-
-    for (fmt_idx = 0; fmt_idx < num_fmts; fmt_idx ++)
-    {
-      modes = SDL_ListModes(&fmts[fmt_idx], SDL_OPENGL | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN));
-
-      if (modes == (SDL_Rect **)-1)
-      {
-	modes = (SDL_Rect **)hardcoded_modes;
-      }
-
-      if (modes != NULL)
-      {
-        for (mode_idx = 0; modes[mode_idx] != NULL ; mode_idx ++)
-        {
-          g_pDisplays[display_idx].lWidth = modes[mode_idx]->w;
-          g_pDisplays[display_idx].lHeight = modes[mode_idx]->h;
-          g_pDisplays[display_idx].BitsPerPixel = fmts[fmt_idx].BitsPerPixel;
-          g_pDisplays[display_idx].mode = display_idx;
-          display_idx ++;
-        }
-      }
-    }
-
-    g_pDisplays[display_idx].lWidth = 0;
-    g_pDisplays[display_idx].lHeight = 0;
-    g_pDisplays[display_idx].BitsPerPixel = 0;
-    g_pDisplays[display_idx].mode = 0;
+    GXDISPLAYMODEINFO *displays_copy = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((count + 1) * sizeof(GXDISPLAYMODEINFO));
+    if (!displays_copy)
+      return NULL;
+    memcpy(displays_copy, g_pDisplays, (count + 1) * sizeof(GXDISPLAYMODEINFO));
+    return displays_copy;
   }
 
-  for (display_idx = 0; g_pDisplays[display_idx].BitsPerPixel != 0; display_idx ++)
+  const int display_index = 0;
+  int num_modes = SDL_GetNumDisplayModes(display_index);
+  if (num_modes < 0)
   {
-    // Do nothing.
+    SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO,
+                "SDL_GetNumDisplayModes failed: %s\n", SDL_GetError());
+    num_modes = 0;
   }
 
-  displays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
+  // Allocate enough space for SDL modes + fallback + sentinel
+  int max_modes = num_modes + num_fallback_modes;
+  GXDISPLAYMODEINFO *displays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((max_modes + 1) * sizeof(GXDISPLAYMODEINFO));
+  if (!displays)
+    return NULL;
 
-  memcpy(displays, g_pDisplays, (display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
+  int display_count = 0;
+
+  // Enumerate SDL display modes
+  for (int i = 0; i < num_modes; i++)
+  {
+    SDL_DisplayMode mode;
+    if (SDL_GetDisplayMode(display_index, i, &mode) != 0)
+    {
+      continue;
+    }
+
+    int mode_bpp = SDL_BITSPERPIXEL(mode.format);
+
+    if ((bpp != 0) && (mode_bpp != bpp))
+      continue;
+
+    displays[display_count].lWidth = mode.w;
+    displays[display_count].lHeight = mode.h;
+    displays[display_count].BitsPerPixel = mode_bpp;
+    displays[display_count].mode = display_count;
+    display_count++;
+  }
+
+  // Add fallback modes if not already present
+  for (int i = 0; i < num_fallback_modes; i++)
+  {
+    int w = fallback_modes[i].w;
+    int h = fallback_modes[i].h;
+
+    // Check duplicates
+    int exists = 0;
+    for (int j = 0; j < display_count; j++)
+    {
+      if (displays[j].lWidth == w && displays[j].lHeight == h)
+      {
+        exists = 1;
+        break;
+      }
+    }
+    if (!exists)
+    {
+      displays[display_count].lWidth = w;
+      displays[display_count].lHeight = h;
+      displays[display_count].BitsPerPixel = (bpp != 0) ? bpp : 24;
+      displays[display_count].mode = display_count;
+      display_count++;
+    }
+  }
+
+  // Sentinel entry
+  displays[display_count].lWidth = 0;
+  displays[display_count].lHeight = 0;
+  displays[display_count].BitsPerPixel = 0;
+  displays[display_count].mode = 0;
+
+  // Cache for future calls
+  g_pDisplays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((display_count + 1) * sizeof(GXDISPLAYMODEINFO));
+  if (g_pDisplays)
+  {
+    memcpy(g_pDisplays, displays, (display_count + 1) * sizeof(GXDISPLAYMODEINFO));
+  }
+  else
+  {
+    g_pRLX->mm_heap->free(displays);
+    return NULL;
+  }
 
   return displays;
 }
@@ -286,56 +292,84 @@ static GXDISPLAYMODEHANDLE RLXAPI SearchDisplayMode(int lx, int ly, int bpp)
 
 static int RLXAPI CreateSurface(int BackBufferCount)
 {
-	int sdl_flags = SDL_OPENGL | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN);
-	int multisampling = FALSE;
+  int multisampling = FALSE;
+  SYS_ASSERT(g_pWindow == NULL);
+  SYS_ASSERT(g_pSurface == NULL);
+  SYS_ASSERT(g_pDisplays != NULL);
+  SYS_ASSERT(g_Mode != -1);
 
-	SYS_ASSERT(g_pSurface == NULL);
-	SYS_ASSERT(g_pDisplays != NULL);
-	SYS_ASSERT(g_Mode != -1);
+  int width = g_pDisplays[g_Mode].lWidth;
+  int height = g_pDisplays[g_Mode].lHeight;
+  int bpp = g_pDisplays[g_Mode].BitsPerPixel;
 
-	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+  Uint32 sdl_flags = SDL_WINDOW_OPENGL;
+  if (!g_SGSettings.Windowed) {
+    sdl_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+    width = 0;
+    height = 0;
+  }
 
-	// If we've been told to enable multisampling, try to create a surface with it.
-	if ((g_pRLX->pGX->View.Flags & GX_CAPS_MULTISAMPLING) &&
-	    (g_pRLX->pGX->View.Multisampling != 0))
-	{
-	  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-	  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, g_pRLX->pGX->View.Multisampling);
-	  g_pSurface = SDL_SetVideoMode(g_pDisplays[g_Mode].lWidth, g_pDisplays[g_Mode].lHeight, g_pDisplays[g_Mode].BitsPerPixel, sdl_flags);
-	  multisampling = TRUE;
-	}
+  SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-	// If we haven't tried (or tried and failed), create a surface without multisampling.
-	if (g_pSurface == NULL)
-	{
-	  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
-	  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
-	  g_pSurface = SDL_SetVideoMode(g_pDisplays[g_Mode].lWidth, g_pDisplays[g_Mode].lHeight, g_pDisplays[g_Mode].BitsPerPixel, sdl_flags);
-	}
+  if ((g_pRLX->pGX->View.Flags & GX_CAPS_MULTISAMPLING) &&
+    (g_pRLX->pGX->View.Multisampling != 0))
+  {
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, g_pRLX->pGX->View.Multisampling);
+    g_pWindow = SDL_CreateWindow(
+      "No Gravity", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+      width, height, sdl_flags
+    );
+    multisampling = TRUE;
+  }
 
-	if (g_pSurface == NULL)
-	{
-		return -1;
-	}
+    // If we haven't tried (or tried and failed), create a surface without multisampling.
+  if (g_pWindow == NULL)
+  {
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
+    g_pWindow = SDL_CreateWindow(
+      "No Gravity", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+      width, height, sdl_flags
+    );
+  }
 
-	// Reset engine
-	GL_InstallExtensions();
-	GL_ResetViewport();
+  if (g_pWindow == NULL)
+  {
+    SYS_Debug("Unable to create SDL window: %s\n", SDL_GetError());
+    return -1;
+  }
+
+  SDL_GLContext gl_context = SDL_GL_CreateContext(g_pWindow);
+  if (!gl_context) {
+    SYS_Debug("Unable to create OpenGL context: %s\n", SDL_GetError());
+    SDL_DestroyWindow((SDL_Window*)g_pSurface);
+    g_pSurface = NULL;
+    return -1;
+  }
+
+  int winw, winh;
+  SDL_GetWindowSize(g_pWindow, &winw, &winh);
+  glViewport(0, 0, winw, winh);
+
+  // Reset engine
+  GL_InstallExtensions();
+  GL_ResetViewport();
 
 #ifdef _DEBUG
-	SYS_Debug("...%s\n", glGetString(GL_VENDOR));
-	SYS_Debug("...%s\n", glGetString(GL_VERSION));
-	SYS_Debug("...%s\n", glGetString(GL_RENDERER));
+  SYS_Debug("...%s\n", glGetString(GL_VENDOR));
+  SYS_Debug("...%s\n", glGetString(GL_VERSION));
+  SYS_Debug("...%s\n", glGetString(GL_RENDERER));
 #endif
 
-	if (multisampling)
-	{
-	  glEnable(GL_MULTISAMPLE_ARB);
-	}
+  if (multisampling)
+  {
+    glEnable(GL_MULTISAMPLE_ARB);
+  }
 
-	g_pRLX->pGX->Surfaces.maxSurface = BackBufferCount;
+  g_pRLX->pGX->Surfaces.maxSurface = BackBufferCount;
 
-	return 0;
+  return 0;
 }
 
 static void RLXAPI ReleaseSurfaces(void)

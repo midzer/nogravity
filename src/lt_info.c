@@ -155,6 +155,7 @@ void NG_SaveGameInfo(void)
         fprintf(in, "Zbuffer=%s\n", YesNo[g_SGSettings.ZBuffer]);
 		fprintf(in, "ResolutionX=%d\n", (int)g_SGSettings.ResolutionX);
 		fprintf(in, "ResolutionY=%d\n", (int)g_SGSettings.ResolutionY);
+        fprintf(in, "Windowed=%s\n", YesNo[ g_SGSettings.Windowed ]);
         fprintf(in, "ColorDepth=%d\n", g_SGSettings.ColorDepth);
         fprintf(in, "FrameSkip=%d\n", g_SGSettings.FrameSkip);
 		fprintf(in, "Multisampling=%d\n", g_SGSettings.Multisampling);
@@ -204,6 +205,7 @@ void NG_ReadGameConfig(void)
 
 	g_SGSettings.ResolutionX = 640;
 	g_SGSettings.ResolutionY = 480;
+    g_SGSettings.Windowed = 1;
 
     if ( ReadConfig(tex, &iniFile) == 0 )
     {
@@ -221,6 +223,7 @@ void NG_ReadGameConfig(void)
         {
             g_SGSettings.ResolutionX = (uint16_t)GetCF_long("ResolutionX", &iniFile);
 			g_SGSettings.ResolutionY = (uint16_t)GetCF_long("ResolutionY", &iniFile);
+            g_SGSettings.Windowed = (uint8_t)GetCF_bool("Windowed", &iniFile);
 			g_SGSettings.ColorDepth = (uint8_t)GetCF_long("ColorDepth", &iniFile);
 
             g_SGSettings.Dithering = (uint8_t)GetCF_bool("Dithering", &iniFile);
@@ -320,7 +323,7 @@ void NG_ReadGameConfig(void)
         g_SGSettings.LensFX = 1;
 		g_SGSettings.ResolutionX = 640;
 		g_SGSettings.ResolutionY = 480;
-		g_SGSettings.ColorDepth = 32;
+		g_SGSettings.ColorDepth = 24;
 
         switch(RLX.V3X.Id)
 		{

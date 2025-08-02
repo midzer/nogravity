@@ -25,7 +25,7 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 
-#include <SDL/SDL.h>
+#include <SDL2/SDL.h>
 
 #include "_rlx32.h"
 #include "_rlx.h"
@@ -65,7 +65,7 @@ static void MouseHide()
 static void MouseSetPosition(uint32_t x, uint32_t y)
 {
   // Just call through into SDL.
-  SDL_WarpMouse((Uint16)x, (Uint16)y);
+  //SDL_WarpMouse((Uint16)x, (Uint16)y);
 }
 
 static unsigned long MouseUpdate(void *dev)
@@ -84,8 +84,8 @@ static unsigned long MouseUpdate(void *dev)
   sMOU->rgbButtons[2] = (uint8_t)((buttons & SDL_BUTTON(SDL_BUTTON_RIGHT)) ? 1 : 0);
 
   // SDL treats the Z axis (mouse wheel) as buttons, rather than an axis.
-  sMOU->lZ = ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELUP)) ? 1 : 0) -
-             ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELDOWN)) ? 1 : 0);
+  /*sMOU->lZ = ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELUP)) ? 1 : 0) -
+             ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELDOWN)) ? 1 : 0);*/
 
   // Get the absolute mouse position.
   (void)SDL_GetMouseState(&sMOU->x, &sMOU->y);

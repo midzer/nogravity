@@ -117,9 +117,11 @@ __end_extern_c
 #define sysMemZero(a, b) sysMemSet(a, 0, b)
 #define sysRand(a)  (rand()%(a))
 
+#ifndef __cplusplus
 #ifndef min
 #define min(a,b) ((a)<(b) ? a : b)
 #define max(a,b) ((a)>(b) ? a : b)
+#endif
 #endif
 
 #define randomf(i_max) ((i_max) * (float)rand() / (float)RAND_MAX)

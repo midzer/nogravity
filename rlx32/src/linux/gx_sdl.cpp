@@ -39,7 +39,7 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "gx_rgb.h"
 #include "gx_csp.h"
 #include "gx_init.h"
-#include "SDL/SDL.h"
+#include "SDL2/SDL.h"
 
 #define GET_GX() g_pRLX->pGX
 

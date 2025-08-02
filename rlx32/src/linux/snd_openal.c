@@ -91,7 +91,7 @@ static int Initialize(void *hnd)
   alcMakeContextCurrent(ctxt);
   alDistanceModel(AL_INVERSE_DISTANCE);
   alDopplerFactor(0.f); // No doppler
-  alDopplerVelocity(0.f); // No velocity
+  alSpeedOfSound(0.f); // No velocity
 
   RLX.Audio.Config|=RLXAUDIO_Use3D;
   return 0;
