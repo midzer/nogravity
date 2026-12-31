@@ -223,7 +223,7 @@ static int ScanKeys(RW_Interface *pInt, int *pCurSel, int *pPrevSel)
     return RW.ch;
 }
 
-int RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBACK pfCallback)
+Task<int> RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBACK pfCallback)
 {
 	int key = 0;
     int pPrevSel = pCurSel, pushed = 0, pushOn = -1;
@@ -235,6 +235,7 @@ int RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBACK pfC
 
 	RW.current = pCurSel;
 	pfCallback(pInt, 0);
+	co_await NextFrame();
 
     do
     {
@@ -278,6 +279,7 @@ int RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBACK pfC
 		RW.current = pCurSel;
 
 		ret = pfCallback(pInt, 1);
+		co_await NextFrame();
 
 		if (ret == -1)
 			key = 27;
@@ -290,7 +292,7 @@ int RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBACK pfC
 
     }while (!((key==13) || (key==27)));
 
-	return RW.current;
+	co_return RW.current;
 }
 
 void RW_Create(GXSPRITEGROUP *pFont)
@@ -303,7 +305,7 @@ void RW_Release(void)
 {
 }
 
-int RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pfCallback)
+Task<int> RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pfCallback)
 {
     uint8_t finish = 0;
 	int m_nNumSpaces = 0;
@@ -314,6 +316,7 @@ int RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pfCallba
 
 	RW.current = 0;
 	pfCallback(pInt, 0);
+	co_await NextFrame();
 
     do
     {
@@ -386,12 +389,13 @@ int RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pfCallba
 		sprintf(tmp, "%s%c", text, timer_ms()%1000<500 ? '_' : ' ');
 		RW.szInputText = tmp;
 		pfCallback(pInt, 2);
+		co_await NextFrame();
 
     }while(!finish);
 
 	if (finish == 1)
 		sysStrnCpy(t, text, numChar);
-    return finish;
+    co_return finish;
 }
 
 RW_Interface * RW_Interface_GetFp(SYS_FILEHANDLE in)

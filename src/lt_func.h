@@ -34,20 +34,12 @@ struct _v3xvector2;
 
 __extern_c
 
-void NG_PlayPresentsGame(void);
-void NG_PlayGameOver(void);
 void NG_PlayEndEpisode(int episode);
-void NG_PlayTheEnd(void);
-int NG_EndLevel(void);
-void NG_PlayLoadingScreen(void);
 void NG_DrawLoadingScreen(void);
-void NG_PlayEndGame(void);
-void NG_MenuCredits(void);
 void NG_ExitMessage(int quit);
 int NG_BriefingGame(void);
 void NG_ReadMissionList(void);
 void NG_ReleaseMissionList();
-int NG_MainMenu(void);
 void NG_CleanUp(void);
 void SGMOU_MapKeyboard();
 void SGJOY_MapKeyboard();
@@ -66,11 +58,9 @@ void NG_HighScoresSave(void);
 void NG_HighScoresLoad(void);
 void NG_HighScoresUpdate(void);
 
-void NG_GameStart(void);
 void NG_GameStop(void);
 
 void NG_RenderView(void);
-void NG_DrawHelpFile(GXSPRITEGROUP *font, int color2, int xz);
 void NG_InstallHandlers(void);
 int NG_ColorToNAV(int x);
 void NG_CreateDisplayList(void);
@@ -82,7 +72,6 @@ void NG_ChangeScreenMode(int newmode);
 int NG_WaitForKeyPress(void);
 int NG_SampleButtonJoystick();
 int NG_SampleButtonMouse();
-void NG_WaitForKeyWithDelay(int temps);
 
 void CALLING_C NG_DrawCircle(struct _v3xvector2 *c, int32_t r, int32_t cx, int cote);
 void NG_StageReadFile(char *fn, int extrn);
@@ -123,11 +112,9 @@ void NG_NAVReset(int reset);
 void NG_NAVClear(void);
 
 void NG_StretchFont(GXSPRITEGROUP *pSpriteGroup, int fx, int fy);
-void NG_GamePlay(void);
 void NG_DrawVideoSubtitles(FLI_STRUCT *);
 void NG_ReadLanguagePack(void);
-void NG_SetLanguage();
-int NG_ExecMainMenu(char **menu, int def, uint32_t defColor, uint8_t spacing);
+void NG_SetLanguage(int l);
 
 // AI
 void NG_AIRandomAim(V3XVECTOR *a, V3XVECTOR *cent, V3XSCALAR r);
@@ -176,7 +163,6 @@ int  NG_AudioGetByName(char *s);
 void NG_AudioPlayWave(char *wave);
 void NG_AudioStreamWave(char *wave);
 void NG_AudioBeep(int code);
-void NG_AudioPlayWarp(void);
 void NG_AudioPlayTrack(int ms);
 void NG_AudioLoadWave(void);
 void NG_AudioLoadSong(char *filename);
@@ -200,8 +186,6 @@ void NG_AudioResumeMusic(void);
 // Network
 void NG_NetInitialize(void);
 void NG_NetRelease(void);
-void NG_MenuMessage(char *tex);
-int NG_NetSelectMode(void);
 void NG_NetDisplay(int force);
 void NG_NetRender();
 void NG_NetDispatch(void);
@@ -209,6 +193,29 @@ uint32_t NG_NetDispatchPlayer(unsigned playerId, uint8_t *buffer);
 unsigned NG_NetTranslate(SGPlayer *pInf, uint8_t *be);
 
 __end_extern_c
+
+#ifdef __cplusplus
+#include "task.h"
+// Everything that waits for the player or for the next frame, call it with co_await
+Task<void> NG_PlayPresentsGame(void);
+Task<void> NG_PlayGameOver(void);
+Task<void> NG_PlayTheEnd(void);
+Task<int> NG_EndLevel(void);
+Task<void> NG_PlayLoadingScreen(void);
+Task<void> NG_PlayEndGame(void);
+Task<void> NG_MenuCredits(void);
+Task<int> NG_MainMenu(void);
+Task<void> NG_GameStart(void);
+Task<void> NG_DrawHelpFile(GXSPRITEGROUP *font, int color2, int xz);
+Task<void> NG_WaitForKeyWithDelay(int temps);
+Task<void> NG_GamePlay(void);
+Task<int> NG_ExecMainMenu(char **menu, int def, uint32_t defColor, uint8_t spacing);
+Task<void> NG_AudioPlayWarp(void);
+Task<void> NG_MenuMessage(char *tex);
+Task<int> NG_NetSelectMode(void);
+Task<void> NG_FadeInBackground(void);
+Task<void> NG_FadeOutBackground(void);
+#endif
 
 #endif
 

@@ -36,11 +36,17 @@ __extern_c
 	_RLXEXPORTFUNC    void   RLXAPI STUB_ReadyToRun(void);
 	_RLXEXPORTFUNC    void   RLXAPI STUB_CheckUp(void *);
 	_RLXEXPORTFUNC    void   RLXAPI STUB_StartUp(void);
-	_RLXEXPORTFUNC    void   RLXAPI STUB_MainCode(void);
+
 	_RLXEXPORTFUNC    void   RLXAPI STUB_Initialize(void);
 	_RLXEXPORTFUNC    int    RLXAPI STUB_OsStartup(char *parms);
 	_RLXEXPORTFUNC    void   RLXAPI STUB_Down(void);
+	_RLXEXPORTFUNC    void   RLXAPI STUB_Interrupted(void); // Before STUB_Down(), when STUB_MainCode() did not finish
 __end_extern_c
+
+#ifdef __cplusplus
+#include "task.h"
+Task<void> STUB_MainCode(void);
+#endif
 
 #endif
 

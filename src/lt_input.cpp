@@ -84,7 +84,7 @@ int NG_WaitForKeyPress(void)
     return a;
 }
 
-void NG_WaitForKeyWithDelay(int dt)
+Task<void> NG_WaitForKeyWithDelay(int dt)
 {
     uint32_t t = timer_sec() + dt;
 
@@ -95,6 +95,9 @@ void NG_WaitForKeyWithDelay(int dt)
 
 		if (timer_sec()>=t)
 			break;
+
+		timer_Update(&g_cTimer);
+		co_await NextFrame();
     }
 }
 

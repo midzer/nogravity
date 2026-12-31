@@ -433,7 +433,7 @@ void GX_drawGouraudRect(int32_t x, int32_t y, int32_t dx, int32_t dx2, int32_t d
 * Description :
 *
 */
-void NG_DrawLoadingBar(int step)
+Task<void> NG_DrawLoadingBar(int step)
 {
     int lw = (7*GX.View.lWidth)/8, x = (GX.View.lWidth-lw)/2;
     int p = (lw * step)/100;
@@ -458,6 +458,7 @@ void NG_DrawLoadingBar(int step)
     GX_drawGouraudRect(x, GX.View.ymax-10, lw, p, 10, &cs, &cf);
     GX.Client->Unlock();
     GX.View.Flip();
+    co_await NextFrame();
 }
 
 static void NG_DrawExtra(void)
@@ -1401,7 +1402,7 @@ static int NG_NetWaiter(int mode)
 * Description :
 *
 */
-static int TX_Warn(void)
+static Task<int> TX_Warn(void)
 {
     rgb24_t bleu = {64, 0, 0};
     uint32_t cl = RGB_PixelFormatEx(&bleu);
@@ -1410,8 +1411,9 @@ static int TX_Warn(void)
     CSP_WriteCenterText("No enough video memory for textures!", GX.View.ymax/2, g_pspDispFont);
     GX.Client->Unlock();
     GX.View.Flip();
+    co_await NextFrame();
     timer_snooze(2000);
-    return 1;
+    co_return 1;
 }
 
 /*------------------------------------------------------------------------
@@ -1421,7 +1423,7 @@ static int TX_Warn(void)
 * DESCRIPTION :
 *
 */
-void NG_GameStart(void)
+Task<void> NG_GameStart(void)
 {
 	int start_level = 0;
 	char tex[256];
@@ -1460,7 +1462,7 @@ void NG_GameStart(void)
 
     // Mode video
     NG_InitDisplay();
-	NG_PlayLoadingScreen();
+	co_await NG_PlayLoadingScreen();
 
     g_pspDispFont = g_pFont;
 	if (g_SGSettings.TexCompression)
@@ -1468,10 +1470,10 @@ void NG_GameStart(void)
     else
 		V3X.Client->Capabilities&=~GXSPEC_ENABLECOMPRESSION;
 
-    NG_DrawLoadingBar(5);
+    co_await NG_DrawLoadingBar(5);
     // Interface
     NG_LoadGameInterface();
-    NG_DrawLoadingBar(10);
+    co_await NG_DrawLoadingBar(10);
     // Enregistrement
     switch(g_SGSettings.DemoMode) {
         case 1:
@@ -1486,40 +1488,40 @@ void NG_GameStart(void)
     }
     // Reset Game Value
     NG_ResetGameData();
-    NG_DrawLoadingBar(20);
+    co_await NG_DrawLoadingBar(20);
     // Lit le CodeMax
     NG_ReadCMXFile(start_level);
-    NG_DrawLoadingBar(30);
+    co_await NG_DrawLoadingBar(30);
     // Charge Scene 3D
     NG_InitGameScene();
-    NG_DrawLoadingBar(40);
+    co_await NG_DrawLoadingBar(40);
     // Convertit CMX
     NG_CMXToObject();
-    NG_DrawLoadingBar(50);
+    co_await NG_DrawLoadingBar(50);
     // Valeur du jeu
     NG_InitGameVariables();
-    NG_DrawLoadingBar(60);
+    co_await NG_DrawLoadingBar(60);
     // Valeur 3D
     NG_InitGameGraphics();
-    NG_DrawLoadingBar(70);
+    co_await NG_DrawLoadingBar(70);
     // Detail Graphique
     NG_ChangeGameDetail();
-    NG_DrawLoadingBar(75);
+    co_await NG_DrawLoadingBar(75);
     // Init des vaisseaux
     NG_InitGameShip();
-    NG_DrawLoadingBar(80);
+    co_await NG_DrawLoadingBar(80);
     // Init des tirs
     NG_WeaponCreate();
-    NG_DrawLoadingBar(85);
+    co_await NG_DrawLoadingBar(85);
     // Init des nav
     NG_NAVClear();
-    NG_DrawLoadingBar(90);
+    co_await NG_DrawLoadingBar(90);
     // Init des animations
     filewad_chdir(FIO_wad, "");
-    NG_DrawLoadingBar(95);
-    NG_DrawLoadingBar(97);
+    co_await NG_DrawLoadingBar(95);
+    co_await NG_DrawLoadingBar(97);
     NG_InitAnimateStage();
-    NG_DrawLoadingBar(100);
+    co_await NG_DrawLoadingBar(100);
 
     GX.Client->ReleaseSprite(&g_csPicture);
 
@@ -1539,7 +1541,7 @@ void NG_GameStart(void)
 
     if (V3X.Setup.warnings&V3XWARN_NOENOUGHSurfaces)
     {
-        TX_Warn();
+        co_await TX_Warn();
         V3X.Setup.warnings&=~V3XWARN_NOENOUGHSurfaces;
     }
 

@@ -74,6 +74,8 @@ void timer_Reset(SYS_TIMER *tm)
     tm->fCounter = 0.f;
 }
 
+double g_fFramePeriod; // in seconds, what the last timer_Update() waited for
+
 void timer_Update(SYS_TIMER *tm)
 {
     int64_t ticks_to_wait = tm->iMinFrame ? (int64_t)tm->iMinFrame * g_iFreq / (int64_t)tm->iFreq : (int64_t)0; // in microseconds
@@ -81,11 +83,15 @@ void timer_Update(SYS_TIMER *tm)
 
 	tm->tEnd = GetTick();
 	ticks_passed = tm->tEnd - tm->tStart;
+	g_fFramePeriod = (double)ticks_to_wait / (double)g_iFreq;
 
 #ifdef __EMSCRIPTEN__
-	// A browser can't wait here, NextFrame() does it. Calculate as if we had waited.
-	if (ticks_passed < ticks_to_wait)
-		ticks_passed = ticks_to_wait;
+	// A browser can't wait here, see Frame() in _stublinux.cpp. The game divides by
+	// the time, so it must not be 0. After a pause (hidden tab) don't jump ahead.
+	if (ticks_passed < ticks_to_wait / 2)
+		ticks_passed = ticks_to_wait / 2;
+	if (ticks_passed > g_iFreq / 4)
+		ticks_passed = g_iFreq / 4;
 #else
 	while (ticks_passed < ticks_to_wait)
 	{

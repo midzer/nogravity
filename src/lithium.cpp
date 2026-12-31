@@ -212,11 +212,11 @@ static int OnLose(char *parms)
 	return 0;
 }
 
-void STUB_MainCode(void)
+Task<void> STUB_MainCode(void)
 {
     int32_t MenuChoice=1;
 	if (!FIO_wad)
-		return;
+		co_return;
 
     FIO_cur = &FIO_res;
     filewad_chdir(FIO_wad,"");
@@ -244,7 +244,7 @@ void STUB_MainCode(void)
 
 	g_HeapBuffer = (uint8_t*) malloc(g_HeapSize);
 	if (!g_HeapBuffer)
-		return;
+		co_return;
 	SYS_ASSERT(g_HeapBuffer);
 
 #ifdef _DEBUG
@@ -336,7 +336,7 @@ void STUB_MainCode(void)
     NG_NetInitialize();
 
 #ifndef _DEBUG
-	NG_PlayPresentsGame();
+	co_await NG_PlayPresentsGame();
 #endif
 
 	MM_heap.reset();
@@ -354,7 +354,7 @@ void STUB_MainCode(void)
         {
             MM_heap.reset();
             FIO_cur = g_pGameIO;
-            MenuChoice = NG_MainMenu();
+            MenuChoice = co_await NG_MainMenu();
             MM_heap.reset();
 
 			if (STUB_TaskControl())
@@ -370,15 +370,15 @@ void STUB_MainCode(void)
         else
         if (MenuChoice==3)
         {
-            NG_MenuCredits();
+            co_await NG_MenuCredits();
         }
         else
         if (MenuChoice==1)
         {
             do
             {
-                NG_GameStart();
-                NG_GamePlay();
+                co_await NG_GameStart();
+                co_await NG_GamePlay();
                 NG_GameStop();
                 MM_heap.reset();
 				MenuChoice = 0;
@@ -387,7 +387,7 @@ void STUB_MainCode(void)
                     switch(g_SGObjects.FinCode)
 					{
                         case GAMESTATE_WON:
-							NG_EndLevel();
+							co_await NG_EndLevel();
 							MenuChoice=0;
                         break;
                         case GAMESTATE_ABORT:
@@ -406,7 +406,7 @@ void STUB_MainCode(void)
 #if (SGTARGET ==NG_DEMO_VERSION)
 								g_SGSettings.Menu=1;
 #else
-								NG_PlayGameOver();
+								co_await NG_PlayGameOver();
 								MenuChoice = g_SGSettings.Menu;
 								g_SGSettings.Menu=1;
 							}
@@ -420,10 +420,10 @@ void STUB_MainCode(void)
                     if  (g_SGSettings.DemoMode==2)
                     {
                         if (g_SGGame.Demo==3)
-							NG_MenuCredits();
+							co_await NG_MenuCredits();
 
                         if (g_SGGame.Demo==0)
-							NG_PlayPresentsGame();
+							co_await NG_PlayPresentsGame();
                     }
 #endif
                     MenuChoice =0;
@@ -439,7 +439,7 @@ end:
     SYS_Debug("Exiting game loop...\n");
 #endif
     MM_heap.reset();
-    NG_PlayEndGame();
+    co_await NG_PlayEndGame();
     MM_heap.reset();
 	NG_ReleaseGameData();
     filewad_close(FIO_wad);
@@ -538,6 +538,19 @@ void STUB_QuitRequested(void)
 		return;
     NG_HighScoresSave();
 	NG_CleanUp();
+}
+
+/*------------------------------------------------------------------------
+*
+* PROTOTYPE  :  void STUB_Interrupted(void)
+*
+* DESCRIPTION :  The window was closed somewhere in the middle of the game
+*
+*/
+void STUB_Interrupted(void)
+{
+	NG_AudioStopMusic();
+	NG_SaveGameInfo();
 }
 
 GXDISPLAYMODEINFO *g_pDisplayMode;

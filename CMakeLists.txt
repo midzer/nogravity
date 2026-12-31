@@ -14,7 +14,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_EXTENSIONS ON)
 
-file(GLOB ENGINE rlx32/src/*.c)
+file(GLOB ENGINE rlx32/src/*.c rlx32/src/gui_os.cpp)
 file(GLOB GAME src/*.c src/*.cpp)
 
 add_executable(nogravity ${ENGINE} ${GAME}
@@ -46,7 +46,8 @@ target_include_directories(nogravity PRIVATE src rlx32/include rlx32/src rlx32/s
 target_compile_definitions(nogravity PRIVATE __LINUX__ $<$<CONFIG:Debug>:_DEBUG>)
 # The code relies on wrapping integers and on type punning.
 target_compile_options(nogravity PRIVATE -fno-strict-aliasing -fwrapv
-	$<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings -Wno-writable-strings>)
+	# A Task that nobody waits for never runs, see task.h
+	$<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings -Wno-writable-strings -Werror=unused-result>)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET sdl2 libpng zlib ogg vorbis)

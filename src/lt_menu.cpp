@@ -762,7 +762,7 @@ static int NG_RenderingMainMenu(RW_Interface *p, int mode)
     return STUB_TaskControl();
 }
 
-static void NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
+static Task<void> NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
 {
     int bKeyboardSetup = pMenu->max < 0 ? -1 : 0;
     int j = 0, but = 0, ok = 1, t = 1, vv, jm;
@@ -792,7 +792,7 @@ static void NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
 	    if (t)
 			t = 0;
 
-		but = RW_Interface_Scan(g_pMenu, RW.current, &ok, pf);
+		but = co_await RW_Interface_Scan(g_pMenu, RW.current, &ok, pf);
 		if (STUB_TaskControl())
 			break;
 
@@ -813,6 +813,8 @@ static void NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
 					sKEY->Update(0);
 					sJOY->Update(0);
 					sMOU->Update(0);
+					timer_Update(&g_cTimer);
+					co_await NextFrame();
 				}
 				while(sKEY->scanCode);
 
@@ -849,6 +851,11 @@ static void NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
 						}
 					}
 
+					if (!sKEY->scanCode)
+					{
+						timer_Update(&g_cTimer);
+						co_await NextFrame();
+					}
                 }while(!sKEY->scanCode);
 
                 if ((sKEY->scanCode<255)&&(sKEY->scanCode))
@@ -906,7 +913,7 @@ static void NG_ExecSubMenu(char *name, SGMenu *pMenu,  PFRWCALLBACK  pf)
     }
 }
 
-int NG_ExecMainMenu(char **menu, int def, uint32_t defColor, uint8_t HSpacing)
+Task<int> NG_ExecMainMenu(char **menu, int def, uint32_t defColor, uint8_t HSpacing)
 {
     int but, ok=0;
     int j = array_size((const char **)menu)-1;
@@ -921,16 +928,16 @@ int NG_ExecMainMenu(char **menu, int def, uint32_t defColor, uint8_t HSpacing)
         g_SGSettings.NextMenu = 2;
     }
 
-    but = RW_Interface_Scan(g_pMenu, def, &ok, NG_RenderingMainMenu);
+    but = co_await RW_Interface_Scan(g_pMenu, def, &ok, NG_RenderingMainMenu);
 	if (STUB_TaskControl())
-		return 0;
+		co_return 0;
 
 	if (but==j-1)
 		ok = 0;
 
     NG_AudioPlaySound(NG_AudioGetByName("door")-1, 0);
     RW_Interface_Release(g_pMenu);
-    return (ok==1) ? but : -1;
+    co_return (ok==1) ? but : -1;
 }
 
 static char *szMessage;
@@ -960,12 +967,12 @@ static int MenuMessageCallback(RW_Interface *p, int mode)
 	return 0;
 }
 
-void NG_MenuMessage(char *tex)
+Task<void> NG_MenuMessage(char *tex)
 {
     int but=0, ok=1;
     RW_Interface *p = RW_Interface_Create(RW_VERT);
 	szMessage = tex;
-    but = RW_Interface_Scan(p, but, &ok, MenuMessageCallback);
+    but = co_await RW_Interface_Scan(p, but, &ok, MenuMessageCallback);
     RW_Interface_Release(p);
 }
 
@@ -976,7 +983,7 @@ void NG_MenuMessage(char *tex)
 * DESCRIPTION :
 *
 */
-static int NG_PlayerRosterMenu(void)
+static Task<int> NG_PlayerRosterMenu(void)
 {
 	char *szMenus[32];
     uint8_t val[16];
@@ -1005,7 +1012,7 @@ static int NG_PlayerRosterMenu(void)
 		g_SGMenuPos.defColor = y;
         szMenus[y++] = g_szGmT[118];
         szMenus[y] = NULL;
-        ret = NG_ExecMainMenu(szMenus, 0, m, 0);
+        ret = co_await NG_ExecMainMenu(szMenus, 0, m, 0);
         if (ret < 0)
             ok=-1;
         else
@@ -1028,7 +1035,7 @@ static int NG_PlayerRosterMenu(void)
 						RLX.App.UserName[0] ? RLX.App.UserName : "Pilot", 16);
 
 					g_pMenu = RW_Interface_Create(RW_VERT);
-					if (RW_InputText(g_pMenu, s, 16, NG_RenderingMainMenu) == 1)
+					if (co_await RW_InputText(g_pMenu, s, 16, NG_RenderingMainMenu) == 1)
 					{
 						if (!(*s))
 							sysStrnCpy(s, RLX.App.UserName[0] ? RLX.App.UserName : "Pilot", 16);
@@ -1045,11 +1052,11 @@ static int NG_PlayerRosterMenu(void)
 					szMenus[m+1]=g_szGmT[118];
 					szMenus[m+2]=0;
 					g_SGSettings.NextMenu=2;
-					ret = NG_ExecMainMenu(szMenus, 0, 0xffffffff, 0);
+					ret = co_await NG_ExecMainMenu(szMenus, 0, 0xffffffff, 0);
 					if (ret>=0)
 					{
 						ret = val[ret];
-						if (!NG_ExecMainMenu(g_pDeletePlayer, 0, (GX.View.BytePerPixel > 1 ? NG_PixelFormat(255, 255, 255, 0) : 255), 0))
+						if (!co_await NG_ExecMainMenu(g_pDeletePlayer, 0, (GX.View.BytePerPixel > 1 ? NG_PixelFormat(255, 255, 255, 0) : 255), 0))
 						g_pSaveGames[ret].active=0;
 					}
 					szMenus[m+1]=NULL;
@@ -1065,10 +1072,10 @@ static int NG_PlayerRosterMenu(void)
     NG_RosterSave();
     g_SGMenuPos.Help = 1;
 
-    return ok;
+    co_return ok;
 }
 
-static int NG_SelectBriefing(void)
+static Task<int> NG_SelectBriefing(void)
 {
 	char tex[256];
     int ok = 0;
@@ -1132,6 +1139,7 @@ static int NG_SelectBriefing(void)
 
         GX.Client->Unlock();
         GX.View.Flip();
+        co_await NextFrame();
 		NG_UpdateColor();
 
 		if (sJOY_IsClicked(0) || sMOU_IsClicked(0) || sKEY->charCode)
@@ -1155,10 +1163,10 @@ static int NG_SelectBriefing(void)
 
 #if (SGTARGET ==NG_DEMO_VERSION)
     if (ok)
-		return 1;
+		co_return 1;
 #endif
 
-    return ok==1;
+    co_return ok==1;
 }
 
 static void NG_RenderMap(RW_Interface *pInterface, int numLevelAvail)
@@ -1292,7 +1300,7 @@ void NG_ResizeInterface2(RW_Interface *Interf)
     }
 }
 
-static int NG_SelectMap(void)
+static Task<int> NG_SelectMap(void)
 {
 	int numLevelAvail = (g_SGSettings.Cheater||g_SGSettings.SerialGame)
 					  ? g_pGameItem->EI[g_pCurrentGame->episode].numLevel-1
@@ -1337,7 +1345,7 @@ static int NG_SelectMap(void)
     do
     {
         ok = 1;
-        but = RW_Interface_Scan(pInterface, but, &ok, CallbackMenuMap);
+        but = co_await RW_Interface_Scan(pInterface, but, &ok, CallbackMenuMap);
         if ((ok)&&(!RW.dy))
         {
             if (but>0)
@@ -1366,31 +1374,31 @@ static int NG_SelectMap(void)
     MM_heap.pop(id);
 
     g_SGSettings.NextMenu = 66;
-    return ok;
+    co_return ok;
 }
 
-static int NG_SelectPlayer(void)
+static Task<int> NG_SelectPlayer(void)
 {
     int j;
     do
     {
-        j = NG_PlayerRosterMenu();
-        if (j==-1) return 0;
+        j = co_await NG_PlayerRosterMenu();
+        if (j==-1) co_return 0;
     }while(j==3);
-    return j;
+    co_return j;
 }
 
-static int NG_SelectEpisode(void)
+static Task<int> NG_SelectEpisode(void)
 {
     int j;
     if (!g_SGGame.IsHost)
-		return 1;
+		co_return 1;
 
     g_SGSettings.AddOn = 0;
-    j = NG_ExecMainMenu(g_pEpisodeMenu, 0, 0xffffffff, 1);
+    j = co_await NG_ExecMainMenu(g_pEpisodeMenu, 0, 0xffffffff, 1);
 
     if (j<0)
-		return 0;
+		co_return 0;
 
 #if (SGTARGET ==NG_DEMO_VERSION)
     g_pCurrentGame->episode=0;
@@ -1405,21 +1413,21 @@ static int NG_SelectEpisode(void)
     {
         //NG_MenuMessage(g_szGmT[176]);
         //g_pCurrentGame->episode=MAX_EPISODE-1;
-        return 0;
+        co_return 0;
     }
 #endif
-    return 1;
+    co_return 1;
 }
 
 #if (SGTARGET !=NG_FULL_VERSION)
-static int NG_SelectMissionProfile(void)
+static Task<int> NG_SelectMissionProfile(void)
 {
     int nMissionCompleted, j, bSpecial;
 	SYS_ASSERT(g_pGameItem->numEpisode);
 	SYS_ASSERT(g_pCurrentGame->episode<g_pGameItem->numEpisode);
 
     if (!g_SGGame.IsHost)
-		return 1;
+		co_return 1;
 #if (SGTARGET ==NG_DEMO_VERSION)
     g_pGameItem->EI[g_pCurrentGame->episode].numLevel = 3;
 
@@ -1434,15 +1442,15 @@ static int NG_SelectMissionProfile(void)
     }
     g_pMissionMenu[g_pGameItem->EI[g_pCurrentGame->episode].numLevel+1] = g_szGmT[118];
     g_pMissionMenu[g_pGameItem->EI[g_pCurrentGame->episode].numLevel+2] = NULL;
-    j = NG_ExecMainMenu(g_pMissionMenu, 0, bSpecial ? g_pGameItem->EI[g_pCurrentGame->episode].numLevel+1 : nMissionCompleted+1, 1);
+    j = co_await NG_ExecMainMenu(g_pMissionMenu, 0, bSpecial ? g_pGameItem->EI[g_pCurrentGame->episode].numLevel+1 : nMissionCompleted+1, 1);
     if (j>=0)
     {
         if ((!bSpecial)&&(j>nMissionCompleted))
-			return 0;
+			co_return 0;
         g_pCurrentGame->level[g_pCurrentGame->episode] = j;
-        return 1;
+        co_return 1;
     }
-    return 0;
+    co_return 0;
 }
 #endif
 
@@ -1500,14 +1508,14 @@ static int callbackNetMenu(RW_Interface *pInterface, int mode)
     return STUB_TaskControl();
 }
 
-static int NG_NetSelectSession(int mode)
+static Task<int> NG_NetSelectSession(int mode)
 {
     int but, ok=1;
     RW_Interface *pInterface = RW_Interface_Create(RW_VERT);
     g_cCursorMenu.Mode = 1;
     g_pCurrentGame->ship = 0;
 	g_SGMenuPos.name = g_szGmT[177+7];
-    but = RW_Interface_Scan(pInterface, 0, &ok, callbackNetMenu);
+    but = co_await RW_Interface_Scan(pInterface, 0, &ok, callbackNetMenu);
 
     if (mode)
     {
@@ -1518,7 +1526,7 @@ static int NG_NetSelectSession(int mode)
                 case 0:
                 if (sNET->CreateNewSession(g_pCurrentGame->name, 4, NULL))
                 {
-                    NG_MenuMessage(g_szGmT[173]);
+                    co_await NG_MenuMessage(g_szGmT[173]);
                 }
                 else
                 {
@@ -1529,7 +1537,7 @@ static int NG_NetSelectSession(int mode)
                 {
                     if (sNET->JoinSession(g_SGGame.Session, NULL))
                     {
-                        NG_MenuMessage(g_szGmT[174]);
+                        co_await NG_MenuMessage(g_szGmT[174]);
                     }
                     else
                     {
@@ -1560,7 +1568,7 @@ static int NG_NetSelectSession(int mode)
         }
     }
 
-    return ok;
+    co_return ok;
 }
 
 static void XCancel(void)
@@ -1571,12 +1579,12 @@ static void XCancel(void)
     PAL_Full();
 }
 
-static int NG_NewGameMenu(void)
+static Task<int> NG_NewGameMenu(void)
 {
     int ok1=1;
     do
     {
-        if ((g_SGSettings.GoToBrief==2)||NG_SelectPlayer())
+        if ((g_SGSettings.GoToBrief==2)||co_await NG_SelectPlayer())
         {
             int ok2=1;
             g_SGGame.IdPlayer = 0;
@@ -1585,10 +1593,10 @@ static int NG_NewGameMenu(void)
             g_SGSettings.SerialGame = 0;
             if ((g_SGSettings.GoToBrief!=2)&&(RLX.System.Id==RLXOS_WIN32))
             {
-                int m = NG_NetSelectMode();
+                int m = co_await NG_NetSelectMode();
                 switch(m) {
                     case  0: break;
-                    case -1: return 0;
+                    case -1: co_return 0;
                     case  1: g_SGSettings.SerialGame = 1; break;
                 }
             }
@@ -1596,41 +1604,41 @@ static int NG_NewGameMenu(void)
             {
                 sNET->SetPlayerName(g_pCurrentGame->name);
                 // Host ou join
-                g_SGSettings.SerialGame = 1+NG_NetSelectSession(1);
+                g_SGSettings.SerialGame = 1+co_await NG_NetSelectSession(1);
                 if (g_SGSettings.SerialGame==2)
                 {
                     // attente
-                    g_SGSettings.SerialGame = NG_NetSelectSession(0);
+                    g_SGSettings.SerialGame = co_await NG_NetSelectSession(0);
                 } else g_SGSettings.SerialGame = 0;
                 // Quitte ou ferme la session
                 if (!g_SGSettings.SerialGame)
                 {
                     if (g_SGGame.IsHost) sNET->CloseSession();
                     else sNET->QuitSession();
-                    return 0;
+                    co_return 0;
                 }
             }
             do
             {
                 g_SGSettings.GoToBrief = 0;
-                if (NG_SelectEpisode())
+                if (co_await NG_SelectEpisode())
                 {
                     int ok3;
 #if (SGTARGET ==NG_DEMO_VERSION)
-                    if (NG_SelectMissionProfile())
+                    if (co_await NG_SelectMissionProfile())
                     {
-                        return NG_SelectBriefing();
+                        co_return co_await NG_SelectBriefing();
                     }
                     else
                     {
                         XCancel();
-                        return 0;
+                        co_return 0;
                     }
 #endif
                     do
                     {
                         int ok4;
-                        ok4=(g_SGGame.IsHost) ? NG_SelectMap() : 1;
+                        ok4=(g_SGGame.IsHost) ? co_await NG_SelectMap() : 1;
                         ok3=1;
                         if (g_SGGame.IsHost)
                         {
@@ -1644,16 +1652,16 @@ static int NG_NewGameMenu(void)
                         }
                         if (ok4)
                         {
-                            if (NG_SelectBriefing()) return 1;
+                            if (co_await NG_SelectBriefing()) co_return 1;
                             else XCancel();
                             ok3=g_SGGame.IsHost ? 1 : 0;
-                        } else {XCancel();return 0;}
+                        } else {XCancel();co_return 0;}
                     }while(ok3!=1);
                 } else {ok2=1;ok1=0;}
             }while(ok2!=1);
-        } else return 0;
+        } else co_return 0;
     }while(ok1!=1);
-    return 0;
+    co_return 0;
 }
 
 /*------------------------------------------------------------------------
@@ -1700,12 +1708,12 @@ static int RenderHallOfFame(RW_Interface *pInterface, int mode)
     return STUB_TaskControl();
 }
 
-static void NG_HallOfFame(void)
+static Task<void> NG_HallOfFame(void)
 {
     int ok;
 	RW_Interface *pInterface = RW_Interface_Create(RW_VERT);
     g_cCursorMenu.Mode = 1;
-    RW_Interface_Scan(pInterface, 0, &ok, RenderHallOfFame);
+    co_await RW_Interface_Scan(pInterface, 0, &ok, RenderHallOfFame);
     RW_Interface_Release(pInterface);
 }
 
@@ -1732,16 +1740,16 @@ static void ChangeLanguage()
 	NG_SetLanguage(g_SGSettings.Language);
 }
 
-int NG_JoystickCalibration();
+static Task<int> NG_JoystickCalibration();
 
-static void NG_OptionsMenu(void)
+static Task<void> NG_OptionsMenu(void)
 {
     int ok;
     do
     {
 		GetLanguageText();
 		bControlSetup = 0;
-        ok = NG_ExecMainMenu(s_pMenuOptions, 0, 0xffffffff, 0);
+        ok = co_await NG_ExecMainMenu(s_pMenuOptions, 0, 0xffffffff, 0);
         switch(ok)
 		{
 			case 0:
@@ -1749,26 +1757,26 @@ static void NG_OptionsMenu(void)
 			break;
             case 1:
             g_SGMenuPos.Help=4;
-            NG_ExecSubMenu(g_szGmT[63], g_pMenuVideo, NG_RenderingSubMenu);
+            co_await NG_ExecSubMenu(g_szGmT[63], g_pMenuVideo, NG_RenderingSubMenu);
             g_SGMenuPos.Help=1;
             break;
             case 2:
             g_SGMenuPos.Help=3;
-            NG_ExecSubMenu(g_szGmT[64], g_pMenuAudio, NG_RenderingSubMenu);
+            co_await NG_ExecSubMenu(g_szGmT[64], g_pMenuAudio, NG_RenderingSubMenu);
             g_SGMenuPos.Help=1;
             break;
             case 3:
 			bControlSetup = 1;
-            NG_ExecSubMenu(g_szGmT[65], g_pMenuControl, NG_RenderingSubMenu);
+            co_await NG_ExecSubMenu(g_szGmT[65], g_pMenuControl, NG_RenderingSubMenu);
             break;
             case 4:
-            NG_ExecSubMenu(g_szGmT[119], s_pMenuGame, NG_RenderingSubMenu);
+            co_await NG_ExecSubMenu(g_szGmT[119], s_pMenuGame, NG_RenderingSubMenu);
             break;
 			case 5:
-            NG_ExecSubMenu(g_szGmT[101], g_pMenuKey, NG_RenderingKeybMenu);
+            co_await NG_ExecSubMenu(g_szGmT[101], g_pMenuKey, NG_RenderingKeybMenu);
             break;
 			case 6:
-			NG_JoystickCalibration();
+			co_await NG_JoystickCalibration();
 			break;
         }
     }while(ok>=0);
@@ -1781,7 +1789,7 @@ static void NG_OptionsMenu(void)
 * DESCRIPTION :
 *
 */
-void NG_MenuCredits(void)
+Task<void> NG_MenuCredits(void)
 {
     GXSPRITE sp;
 	char tex[256];
@@ -1804,7 +1812,7 @@ void NG_MenuCredits(void)
             FIO_cur->fclose(in);
         }
         else
-		  return;
+		  co_return;
     }
     n = array_size((const char**)Greets);
     sprintf(file, ".\\menu\\%s.png", RLX.Dev.Developper);
@@ -1851,8 +1859,10 @@ void NG_MenuCredits(void)
 			quit=1;
         y--;
         GX.View.Flip();
+        co_await NextFrame();
 		NG_UpdateColor();
-		timer_Update(&g_cTimer);
+		timer_Update(&g_cTimer); // Flip() has waited already, so this halves the speed
+		co_await NextFrame();
 
     }while(!quit);
 	timer_Stop(&g_cTimer);
@@ -1887,7 +1897,7 @@ static void DestroyReadMe(ReadMeStruct *r)
     array_free(r->text);
 }
 
-void NG_DrawHelpFile(GXSPRITEGROUP *Font, int color2, int xz)
+Task<void> NG_DrawHelpFile(GXSPRITEGROUP *Font, int color2, int xz)
 {
 	ReadMeStruct sFile;
 	char tex[256];
@@ -1968,6 +1978,7 @@ void NG_DrawHelpFile(GXSPRITEGROUP *Font, int color2, int xz)
 				y=-mX;
 
             GX.View.Flip();
+            co_await NextFrame();
 			NG_UpdateColor();
         }while(!quitted);
     }
@@ -1976,19 +1987,19 @@ void NG_DrawHelpFile(GXSPRITEGROUP *Font, int color2, int xz)
     NG_AudioBeep(2);
 }
 
-static void NG_HelpMenu(void)
+static Task<void> NG_HelpMenu(void)
 {
     int ymax, ymin;
     ymin = GX.View.ymin;
     ymax = GX.View.ymax;
     GX.View.ymin = g_SGMenuPos.YZoneMin+g_pFont->item[0].LY;
     GX.View.ymax = GX.View.ymin+g_SGMenuPos.YZoneSize-g_pFont->item[0].LY*2;
-    NG_DrawHelpFile(g_SGMenuPos.Font, COLOR_GRAY, g_SGMenuPos.XZoneMin);
+    co_await NG_DrawHelpFile(g_SGMenuPos.Font, COLOR_GRAY, g_SGMenuPos.XZoneMin);
     GX.View.ymin = ymin;
     GX.View.ymax = ymax;
 }
 
-int NG_MainMenu(void)
+Task<int> NG_MainMenu(void)
 {
     int but, ok=0, iItem=0;
     // Presentation
@@ -2009,11 +2020,11 @@ int NG_MainMenu(void)
 	NG_ResetColor();
 
 	if (sJOY->numControllers && (RLX.Joy.Config == RLXCTRL_Uncalibrated))
-		NG_JoystickCalibration();
+		co_await NG_JoystickCalibration();
 
     if (g_SGSettings.GoToBrief==2)
     {
-        if (NG_NewGameMenu())
+        if (co_await NG_NewGameMenu())
 			ok=1;
         else ok=4;
         g_SGSettings.GoToBrief=0;
@@ -2021,9 +2032,9 @@ int NG_MainMenu(void)
 #if (SGTARGET != NG_DEMO_VERSION)
     if (g_SGSettings.GoToBrief==1)
     {
-        ok = NG_SelectMap();
+        ok = co_await NG_SelectMap();
         if (ok)
-			ok = NG_SelectBriefing();
+			ok = co_await NG_SelectBriefing();
         g_SGSettings.GoToBrief = 0;
         if (!ok)
             ok=4;
@@ -2039,11 +2050,11 @@ int NG_MainMenu(void)
     {
         int32_t p = MM_heap.push();
         g_uiDemoDelay = timer_sec();
-        but = NG_ExecMainMenu(g_pRootMain, 0, 0xffffffff, 0);
+        but = co_await NG_ExecMainMenu(g_pRootMain, 0, 0xffffffff, 0);
         g_uiDemoDelay=0;
         switch(but) {
             case 0: //New Game
-            if (!NG_NewGameMenu())
+            if (!co_await NG_NewGameMenu())
             {
                 if (g_SGSettings.NextMenu==66)
                 ok=4;
@@ -2055,15 +2066,15 @@ int NG_MainMenu(void)
             }
             break;
             case 1: //Options
-            NG_OptionsMenu();
+            co_await NG_OptionsMenu();
             g_SGSettings.NextMenu=3;
             break;
             case 2: //Instr
-            NG_HelpMenu();
+            co_await NG_HelpMenu();
             g_SGSettings.NextMenu=3;
             break;
             case 3: //Best of
-            NG_HallOfFame();
+            co_await NG_HallOfFame();
             g_SGSettings.NextMenu=3;
             break;
             case 4: //Credits
@@ -2080,7 +2091,7 @@ int NG_MainMenu(void)
             break;
             case -1:
             case 6:
-            if (NG_ExecMainMenu(g_pExitMenu, 0, 0xffffffff, 0)==0)
+            if (co_await NG_ExecMainMenu(g_pExitMenu, 0, 0xffffffff, 0)==0)
 				ok=2;
             g_SGSettings.NextMenu=2;
             break;
@@ -2094,7 +2105,7 @@ int NG_MainMenu(void)
     NG_ReleaseMenuInterface();
     NG_SaveGameInfo();
     NG_AudioStopMusic();
-    return ok;
+    co_return ok;
 }
 
 /*------------------------------------------------------------------------
@@ -2167,7 +2178,7 @@ static int NG_RenderEndLevelBackground(RW_Interface *p, int mode)
 	return STUB_TaskControl();
 }
 
-int NG_EndLevel(void)
+Task<int> NG_EndLevel(void)
 {
     int ok = 1, but = 0, bSuccess = 0;
     MM_heap.reset();
@@ -2198,7 +2209,7 @@ int NG_EndLevel(void)
 
     do
     {
-        but = RW_Interface_Scan(g_pMenu, but, &ok, NG_RenderEndLevelBackground);
+        but = co_await RW_Interface_Scan(g_pMenu, but, &ok, NG_RenderEndLevelBackground);
         if (STUB_TaskControl())
            break;
 
@@ -2258,19 +2269,19 @@ int NG_EndLevel(void)
 				bSuccess = 0;
 		}
 		if (bSuccess)
-			NG_PlayTheEnd();
+			co_await NG_PlayTheEnd();
 	}
 #endif
 
 	NG_RosterSave();
-    return ok;
+    co_return ok;
 }
 
 //
 // Move the Z Rotation all the way up and down
 
 // Joystick calibration (Mac only)
-int NG_JoystickCalibration()
+static Task<int> NG_JoystickCalibration()
 {
 	char raw[256];
 	int part = 0;
@@ -2505,10 +2516,11 @@ int NG_JoystickCalibration()
 		}
 
         GX.View.Flip();
+        co_await NextFrame();
 		NG_UpdateColor();
     }while(part<6);
 	RLX.Joy.Config = 0; //
 
-    return 0;
+    co_return 0;
 }
 

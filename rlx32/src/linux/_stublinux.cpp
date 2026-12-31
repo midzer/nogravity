@@ -31,31 +31,89 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "_rlx.h"
 #include "_stub.h"
 
+#include "task.h"
+
 extern "C" int g_bSDLQuit; // syskeyb.c
+extern "C" double g_fFramePeriod; // systime.c
+
+static Task<void> g_cMain;
 
 int STUB_TaskControl(void)
 {
   return g_bSDLQuit;
 }
 
-int main(int argc, char *argv[])
+static void Startup(void)
 {
-  // TODO: Set up current directory.
-
-  // When we finish, call SDL_Quit to make sure we're all tidied up.
-  atexit(SDL_Quit);
-
-  // Standard main function.
   STUB_OsStartup(NULL);
   STUB_Default();
   STUB_OsCustom(NULL);
   STUB_CheckUp(NULL);
   STUB_ReadyToRun();
   RLX.System.Running = TRUE;
-  STUB_MainCode();
+  g_cMain = STUB_MainCode();
+  g_cMain.Start();
+}
+
+static void Shutdown(bool interrupted)
+{
+  if (interrupted)
+  {
+    STUB_Interrupted();
+  }
   STUB_Down();
   STUB_QuitRequested();
+}
+
+#ifdef __EMSCRIPTEN__
+
+#include <emscripten.h>
+
+// Called by the browser whenever it wants a new picture
+static void Frame(void)
+{
+  // The game counts on at most 70 pictures per second. Faster displays show
+  // every second or third one, which looks better than an uneven rhythm.
+  static double last;
+  double now = emscripten_get_now();
+  if (now - last < g_fFramePeriod * 700.0)
+  {
+    return;
+  }
+  last = now;
+
+  if (!TaskRun())
+  {
+    emscripten_cancel_main_loop();
+    Shutdown(false);
+    EM_ASM({ if (Module['onGameQuit']) Module['onGameQuit'](); });
+  }
+}
+
+int main(int argc, char *argv[])
+{
+  Startup();
+  emscripten_set_main_loop(Frame, 0, 0);
+  return 0;
+}
+
+#else
+
+int main(int argc, char *argv[])
+{
+  // When we finish, call SDL_Quit to make sure we're all tidied up.
+  atexit(SDL_Quit);
+
+  Startup();
+
+  // Closing the window stops the game wherever it is
+  bool running;
+  while ((running = TaskRun()) && !g_bSDLQuit)
+  {
+  }
+  Shutdown(running);
 
   return 0;
 }
 
+#endif

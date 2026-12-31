@@ -573,7 +573,7 @@ void NG_AudioUpdate()
 #endif
 }
 
-void NG_AudioPlayWarp(void)
+Task<void> NG_AudioPlayWarp(void)
 {
 	V3XA_STREAM pWavStream = 0;
 	unsigned int t;
@@ -609,6 +609,7 @@ void NG_AudioPlayWarp(void)
         if ((V3XA.State & 1))
 			V3XAStream_PollAll();
         GX.View.Flip();
+        co_await NextFrame();
         g_SGGame.FlashAlpha+=4;
 		if (g_SGGame.FlashAlpha>255)
 			g_SGGame.FlashAlpha=255;

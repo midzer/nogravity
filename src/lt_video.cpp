@@ -70,7 +70,7 @@ extern GXSPRITE g_csPicture;
 * DESCRIPTION :
 *
 */
-void NG_FadeInBackground()
+Task<void> NG_FadeInBackground()
 {
 	int i;
 	int s = (V3X.Client->Capabilities&GXSPEC_HARDWARE) ? 4 : 8;
@@ -84,6 +84,7 @@ void NG_FadeInBackground()
 		GX.csp.zoom_pset(&g_csPicture,0,0,GX.View.lWidth, GX.View.lHeight);
 		GX.Client->Unlock();
 		GX.View.Flip();
+		co_await NextFrame();
 	}
 }
 
@@ -124,7 +125,7 @@ void NG_SetGamma(float gamma)
 		GX.gi.setGammaRamp(ramp);
 }
 
-void NG_FadeOutBackground()
+Task<void> NG_FadeOutBackground()
 {
 	int i;
 	int s = (V3X.Client->Capabilities&GXSPEC_HARDWARE) ? 4 : 8;
@@ -136,6 +137,7 @@ void NG_FadeOutBackground()
 		GX.csp.zoom_pset(&g_csPicture,0,0,GX.View.lWidth, GX.View.lHeight);
 		GX.Client->Unlock();
 		GX.View.Flip();
+		co_await NextFrame();
 	}
 }
 
@@ -166,7 +168,7 @@ void NG_DrawLoadingScreen(void)
 		GX.View.ymax-26, g_pFontMenuSml);
 }
 
-void NG_PlayLoadingScreen(void)
+Task<void> NG_PlayLoadingScreen(void)
 {
     // int32_t p = MM_heap.push();
 	int i;
@@ -181,19 +183,20 @@ void NG_PlayLoadingScreen(void)
 
 			GX.Client->Unlock();
 		GX.View.Flip();
+		co_await NextFrame();
 	}
 
     //MM_heap.pop(p);
 }
 
-void NG_PlayGameOver(void)
+Task<void> NG_PlayGameOver(void)
 {
 #if (SGTARGET != NG_DEMO_VERSION)
 
     int32_t delta, esc=0, g_uiTrackTime ;
     MM_heap.push();
     NG_DrawBackgroundPic(".\\menu\\failed.png", Ms_FAILED, 0);
-	NG_FadeInBackground();
+	co_await NG_FadeInBackground();
     g_SGSettings.Menu = 0;
     NG_AudioSay("ins05");
 	g_uiTrackTime = timer_sec();
@@ -212,6 +215,7 @@ void NG_PlayGameOver(void)
 			CSP_DrawCenterText(tex, (3*GX.View.ymax)/4, g_pFontMenuLrg, GX.csp_cfg.put);
 			GX.Client->Unlock();
         GX.View.Flip();
+        co_await NextFrame();
 
         if (sKEY_IsHeld(s_esc)||sKEY_IsHeld(s_n))
         {
@@ -226,7 +230,7 @@ void NG_PlayGameOver(void)
         }
     }
 
-	NG_FadeOutBackground();
+	co_await NG_FadeOutBackground();
     GX.Client->ReleaseSprite(&g_csPicture);
     NG_AudioPlaySound(NG_AudioGetByName("explode2")-1, 0);
     NG_AudioStopMusic();
@@ -234,33 +238,34 @@ void NG_PlayGameOver(void)
 #endif
 }
 
-void NG_PlayEndGame(void)
+Task<void> NG_PlayEndGame(void)
 {
 #if (SGTARGET ==NG_DEMO_VERSION)
     MM_heap.push();
     NG_DrawBackgroundPic("\\menu\\preview.png", -1, 1);
-	NG_FadeInBackground();
-    NG_WaitForKeyWithDelay(4);
-    NG_FadeOutBackground();
+	co_await NG_FadeInBackground();
+    co_await NG_WaitForKeyWithDelay(4);
+    co_await NG_FadeOutBackground();
 	GX.Client->ReleaseSprite(&g_csPicture);
     MM_heap.pop(-1);
 #endif
+    co_return;
 }
 
-void NG_PlayPresentsGame(void)
+Task<void> NG_PlayPresentsGame(void)
 {
     MM_heap.reset();
     NG_DrawBackgroundPic(".\\menu\\realtech.png", Ms_INTRO, 1);
-    NG_FadeInBackground();
-	NG_WaitForKeyWithDelay(2);
-	NG_FadeOutBackground();
+    co_await NG_FadeInBackground();
+	co_await NG_WaitForKeyWithDelay(2);
+	co_await NG_FadeOutBackground();
 	GX.Client->ReleaseSprite(&g_csPicture);
 
     MM_heap.reset();
     NG_DrawBackgroundPic(".\\menu\\lithium.png", -1, 1);
-    NG_FadeInBackground();
-	NG_WaitForKeyWithDelay(4);
-	NG_FadeOutBackground();
+    co_await NG_FadeInBackground();
+	co_await NG_WaitForKeyWithDelay(4);
+	co_await NG_FadeOutBackground();
 	GX.Client->ReleaseSprite(&g_csPicture);
 
     NG_AudioStopMusic();
@@ -274,14 +279,14 @@ void NG_PlayEndEpisode(int episode)
 {
 }
 
-void NG_PlayTheEnd(void)
+Task<void> NG_PlayTheEnd(void)
 {
 	MM_heap.reset();
 	MM_heap.push();
 	NG_DrawBackgroundPic("\\menu\\theend.png", -1, 1);
-	NG_FadeInBackground();
-	NG_WaitForKeyWithDelay(30);
-	NG_FadeOutBackground();
+	co_await NG_FadeInBackground();
+	co_await NG_WaitForKeyWithDelay(30);
+	co_await NG_FadeOutBackground();
 	GX.Client->ReleaseSprite(&g_csPicture);
 	MM_heap.pop(-1);
 }

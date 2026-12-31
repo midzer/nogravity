@@ -212,45 +212,45 @@ static void SGNet_PlayerList(void)
 }
 #endif
 
-int NG_NetSelectMode(void)
+Task<int> NG_NetSelectMode(void)
 {
 #ifndef RLX_IOREADONLY
     while (1)
     {
-        switch(NG_ExecMainMenu(MenuGameType, 0, 0xffffffff, 0))
+        switch(co_await NG_ExecMainMenu(MenuGameType, 0, 0xffffffff, 0))
 		{
             case 1:
             if (g_pConnectionType)
-				return 1;
+				co_return 1;
             SGNet_ConnectionList();
             if (g_pConnectionType)
             {
                 while(1)
                 {
-                    int but = NG_ExecMainMenu(MenuProto, 0, 0xffffffff, 2);
+                    int but = co_await NG_ExecMainMenu(MenuProto, 0, 0xffffffff, 2);
                     if (but<0)
-						return -1;
+						co_return -1;
                     if ((but<g_nNumConnectionType)&&(but>=0))
                     {
                         if (SGNet_SelectConnection(but))
-							return 1;
-                        NG_MenuMessage(g_szGmT[177+8]);
+							co_return 1;
+                        co_await NG_MenuMessage(g_szGmT[177+8]);
                     }
                 }
             }
             else
             {
-                NG_MenuMessage(g_szGmT[177+9]);
-                return -1;
+                co_await NG_MenuMessage(g_szGmT[177+9]);
+                co_return -1;
             }
             case -1:
-            return -1;
+            co_return -1;
             default:
-            return 0;
+            co_return 0;
         }
     }
     #else
-    return 0;
+    co_return 0;
     #endif
 }
 

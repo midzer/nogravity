@@ -351,7 +351,7 @@ int ShowHelpBack(void)
 * DESCRIPTION :
 *
 */
-void NG_MissionSummary(int sty)
+Task<void> NG_MissionSummary(int sty)
 {
     GXSPRITEGROUP *pFont = 1  ? g_pspDispFont : g_pspCat;
     int quit = 0;
@@ -379,6 +379,7 @@ void NG_MissionSummary(int sty)
 			sysConRender();
         GX.Client->Unlock();
         GX.View.Flip();
+        co_await NextFrame();
 
     } while(!quit);
 }
@@ -390,12 +391,12 @@ void NG_MissionSummary(int sty)
 * DESCRIPTION :
 *
 */
-void ShowHelp(void)
+Task<void> ShowHelp(void)
 {
     uint32_t tim = timer_sec();
     int32_t p=MM_heap.push();
     PauseSoundGame();
-    NG_DrawHelpFile(g_pspDispFont, g_SGGame.CI_BLUELIGHT, 10);
+    co_await NG_DrawHelpFile(g_pspDispFont, g_SGGame.CI_BLUELIGHT, 10);
     MM_heap.pop(p);
     ResumeSoundGame();
     g_cGameStat.time_start+=timer_sec()-tim;
@@ -429,7 +430,7 @@ static void DrawShadedTexte(char *texte, int ye, GXSPRITEGROUP *pFont, uint32_t 
 * DESCRIPTION :
 *
 */
-static int NG_DisplayDropMenu(char **menu)
+static Task<int> NG_DisplayDropMenu(char **menu)
 {
     GXSPRITEGROUP *pFont = g_pspDispFont;
     GXSPRITE panel;
@@ -506,6 +507,7 @@ static int NG_DisplayDropMenu(char **menu)
         // UNLOCK
         GX.Client->Unlock();
         GX.View.Flip();
+        co_await NextFrame();
 
     }while(!esc);
 
@@ -513,7 +515,7 @@ static int NG_DisplayDropMenu(char **menu)
 	GX.Client->ReleaseSprite(&panel);
 
     MM_heap.pop(p);
-    return esc==2 ? ch : 0;
+    co_return esc==2 ? ch : 0;
 }
 
 /*------------------------------------------------------------------------
@@ -523,7 +525,7 @@ static int NG_DisplayDropMenu(char **menu)
 * DESCRIPTION :
 *
 */
-int NG_QuitGame(void)
+Task<int> NG_QuitGame(void)
 {
     uint32_t tim=timer_sec(), ret=0;
     char *PauseMenu[]={g_szGmT[165],
@@ -540,14 +542,14 @@ int NG_QuitGame(void)
         ret = 1;
     }
     else
-    switch(NG_DisplayDropMenu(PauseMenu))
+    switch(co_await NG_DisplayDropMenu(PauseMenu))
 	{
         case 0:
 			g_SGObjects.FinCode = 0;
 			ret=0;
         break;
         case 1:
-			NG_MissionSummary(GX.View.ymax/3);
+			co_await NG_MissionSummary(GX.View.ymax/3);
 			g_SGObjects.FinCode = 0;
 			ret=0;
         break;
@@ -568,7 +570,7 @@ int NG_QuitGame(void)
     g_cGameStat.time_start+= timer_sec() - tim;
     timer_Update(&g_cTimer);
     timer_Update(&g_cTimer);
-    return ret;
+    co_return ret;
 }
 
 /*------------------------------------------------------------------------
@@ -2921,7 +2923,7 @@ static void NG_UpdateAlarmAndLock(void)
 * DESCRIPTION :
 *
 */
-void NG_GamePlay(void)
+Task<void> NG_GamePlay(void)
 {
     NG_ResetKey();
 
@@ -3003,7 +3005,7 @@ void NG_GamePlay(void)
 
         if (g_SGObjects.FinCode==GAMESTATE_QUIT)
         {
-            if(NG_QuitGame())
+            if(co_await NG_QuitGame())
 				g_SGObjects.quit = 1;
         }
 
@@ -3012,7 +3014,7 @@ void NG_GamePlay(void)
             if (g_SGSettings.DemoMode)
 				g_SGObjects.quit=1;
             else
-				ShowHelp();
+				co_await ShowHelp();
             g_SGObjects.FinCode = 0;
         }
 
@@ -3034,6 +3036,7 @@ void NG_GamePlay(void)
 			g_SGSettings.cursor = ((g_SGGame.Count&15) == 0) ? 2 : ((g_SGGame.Count&15)<8);
 
 			GX.View.Flip();
+			co_await NextFrame();
 		}
 
     }while(g_SGObjects.quit==0);
@@ -3048,13 +3051,13 @@ void NG_GamePlay(void)
         g_pCurrentGame->score = g_pPlayer->J.pInf.Scoring;
         g_pPlayer->Notify+=SGNET_HASWON;
 #if (SGTARGET != NG_DEMO_VERSION)
-        NG_AudioPlayWarp();
+        co_await NG_AudioPlayWarp();
 #endif
     }
     else
     {
         if (g_SGObjects.FinCode==GAMESTATE_DEAD)
-            NG_WaitForKeyWithDelay(2);
+            co_await NG_WaitForKeyWithDelay(2);
 
         g_pPlayer->Notify+=SGNET_HASLEFT;
     }
