@@ -156,8 +156,12 @@ int SDLVideo_SetWindow(Uint32 flags)
     return 0;
   }
 
+#ifdef __EMSCRIPTEN__
+  // See CheckWindowSize() in sdl_gl.cpp
+  w = 640;
+  h = 480;
+#else
   flags |= SDL_WINDOW_RESIZABLE;
-#ifndef __EMSCRIPTEN__
   // The desktop's resolution is never changed. That's what today's screens and window managers like best.
   if ((RLX.Video.Config & RLXVIDEO_Windowed) == 0)
   {

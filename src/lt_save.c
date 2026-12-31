@@ -60,6 +60,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_struc.h"
 #include "lt_data.h"
 #include "lt_func.h"
+#include "lt_web.h"
 
 void NG_GetHscFilename(char *tex)
 {
@@ -200,6 +201,7 @@ void NG_HighScoresSave(void)
         }
 #endif
         FIO_std.fclose(in);
+		WebSaveFile("hsc");
     }
     FIO_wad->mode = mode;
 }
@@ -264,6 +266,8 @@ void NG_HighScoresUpdate(void)
             f=1;
         }
     }
+	if (f)
+		NG_HighScoresSave();
 }
 //
 
@@ -308,6 +312,7 @@ void NG_RosterSave(void)
         }
 #endif
 		FIO_std.fclose(in);
+		WebSaveFile("pts");
     }
 
     FIO_wad->mode = mode;

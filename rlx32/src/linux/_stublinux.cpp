@@ -68,6 +68,7 @@ static void Shutdown(bool interrupted)
 #ifdef __EMSCRIPTEN__
 
 #include <emscripten.h>
+#include "lt_web.h"
 
 // Called by the browser whenever it wants a new picture
 static void Frame(void)
@@ -86,13 +87,14 @@ static void Frame(void)
   {
     emscripten_cancel_main_loop();
     Shutdown(false);
-    EM_ASM({ if (Module['onGameQuit']) Module['onGameQuit'](); });
+    EM_ASM({ Module['page']['gameEnded'](); });
   }
 }
 
 int main(int argc, char *argv[])
 {
   Startup();
+  WebSetLayout(WEB_MENU);
   emscripten_set_main_loop(Frame, 0, 0);
   return 0;
 }

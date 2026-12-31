@@ -41,6 +41,9 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 //
 #include "syslist.h"
 #include "gui_os.h"
+#ifdef __EMSCRIPTEN__
+#include "lt_web.h"
+#endif
 
 RW_SYSTEM  RW;
 
@@ -196,7 +199,8 @@ static int ScanKeys(RW_Interface *pInt, int *pCurSel, int *pPrevSel)
     }
 	else
 	{
-		if (sMOU->lX || sMOU->lY)
+		// SDL reports no distance for the first movement, and a finger can tap twice at the same place
+		if (sMOU->lX || sMOU->lY || sMOU_IsClicked(0))
 			RW.isMouseHidden = 0;
 
 	}
@@ -235,6 +239,8 @@ Task<int> RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBA
 
 	RW.current = pCurSel;
 	pfCallback(pInt, 0);
+	RW.pOpen = pInt;
+	RW.numOpened++;
 	co_await NextFrame();
 
     do
@@ -291,6 +297,7 @@ Task<int> RW_Interface_Scan(RW_Interface *pInt, int pCurSel, int *ok, PFRWCALLBA
 			*ok = 0;
 
     }while (!((key==13) || (key==27)));
+	RW.pOpen = NULL;
 
 	co_return RW.current;
 }
@@ -316,7 +323,25 @@ Task<int> RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pf
 
 	RW.current = 0;
 	pfCallback(pInt, 0);
+	RW.pOpen = pInt;
+	RW.numOpened++;
 	co_await NextFrame();
+
+#ifdef __EMSCRIPTEN__
+	if (WebIsTouch())
+	{
+		WebAskText(text, numChar-2);
+		RW.szInputText = text;
+		while (!WebGetText(text, numChar-1))
+		{
+			sKEY->Update(0);
+			pfCallback(pInt, 2);
+			co_await NextFrame();
+		}
+		finish = 1;
+	}
+	else
+#endif
 
     do
     {
@@ -393,6 +418,7 @@ Task<int> RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pf
 
     }while(!finish);
 
+	RW.pOpen = NULL;
 	if (finish == 1)
 		sysStrnCpy(t, text, numChar);
     co_return finish;

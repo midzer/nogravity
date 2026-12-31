@@ -41,6 +41,9 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "v3xrend.h"
 #include "sdl_video.h"
 #include "../gl_batch.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten/html5.h>
+#endif
 
 struct RLXSYSTEM *g_pRLX;
 
@@ -51,8 +54,24 @@ static void CheckWindowSize(void)
 {
   static int old[4];
   int now[4];
+#ifdef __EMSCRIPTEN__
+  // The page decides how large the canvas is. SDL counts the mouse's position in 640x480.
+  double width, height, scale = min(emscripten_get_device_pixel_ratio(), 2.0);
+  int canvasWidth, canvasHeight;
+  now[0] = 640;
+  now[1] = 480;
+  emscripten_get_element_css_size("#canvas", &width, &height);
+  now[2] = max((int)(width * scale + 0.5), 1);
+  now[3] = max((int)(height * scale + 0.5), 1);
+  emscripten_get_canvas_element_size("#canvas", &canvasWidth, &canvasHeight);
+  if ((canvasWidth != now[2]) || (canvasHeight != now[3]))
+  {
+    emscripten_set_canvas_element_size("#canvas", now[2], now[3]);
+  }
+#else
   SDL_GetWindowSize(g_pWindow, &now[0], &now[1]);
   SDL_GL_GetDrawableSize(g_pWindow, &now[2], &now[3]);
+#endif
   if (memcmp(old, now, sizeof(now)) != 0)
   {
     memcpy(old, now, sizeof(now));
@@ -115,7 +134,12 @@ static void RLXAPI GetDisplayInfo(GXDISPLAYMODEHANDLE mode)
 
 static int CreateContext(void)
 {
-  if (SDLVideo_SetWindow(SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI) != 0)
+#ifdef __EMSCRIPTEN__
+  Uint32 flags = SDL_WINDOW_OPENGL;
+#else
+  Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
+  if (SDLVideo_SetWindow(flags) != 0)
   {
     return -1;
   }
@@ -140,6 +164,11 @@ static int RLXAPI CreateSurface(int BackBufferCount)
   else
   {
     int samples = (g_pRLX->pGX->View.Flags & GX_CAPS_MULTISAMPLING) ? g_pRLX->pGX->View.Multisampling : 0;
+#ifdef __EMSCRIPTEN__
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#endif
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples ? 1 : 0);

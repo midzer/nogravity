@@ -32,6 +32,7 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "_rlx.h"
 #include "_stub.h"
 #include "systools.h"
+#include "lt_web.h"
 
 int STUB_OsStartup(char *parms)
 {
@@ -41,6 +42,9 @@ int STUB_OsStartup(char *parms)
 	mkdir(RLX.IniPath, S_IRWXU);
 	strcat(RLX.IniPath, "/nogravity");
 	mkdir(RLX.IniPath, S_IRWXU);
+#ifdef __EMSCRIPTEN__
+	WebLoadFiles();
+#endif
 	return 1;
 }
 

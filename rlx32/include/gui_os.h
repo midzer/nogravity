@@ -59,6 +59,8 @@ typedef struct
 	int							isMouseHidden, isLocked, insideMouse;
 	int							dx, dy, ch, current, key;
 	char					*	szInputText;
+	RW_Interface			*	pOpen; // Waiting for the player's choice or text
+	int							numOpened;
 }RW_SYSTEM;
 
 __extern_c

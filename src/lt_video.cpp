@@ -60,6 +60,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_struc.h"
 #include "lt_data.h"
 #include "lt_func.h"
+#include "lt_web.h"
 
 extern GXSPRITE g_csPicture;
 
@@ -200,6 +201,7 @@ Task<void> NG_PlayGameOver(void)
     g_SGSettings.Menu = 0;
     NG_AudioSay("ins05");
 	g_uiTrackTime = timer_sec();
+	WebSetLayout(WEB_QUESTION);
 
     while (((delta=timer_sec()-g_uiTrackTime)<20)&&(!esc))
     {
@@ -230,6 +232,7 @@ Task<void> NG_PlayGameOver(void)
         }
     }
 
+	WebSetLayout(WEB_MENU);
 	co_await NG_FadeOutBackground();
     GX.Client->ReleaseSprite(&g_csPicture);
     NG_AudioPlaySound(NG_AudioGetByName("explode2")-1, 0);

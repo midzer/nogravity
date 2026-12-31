@@ -197,8 +197,31 @@ static const enum s_keymap map[SDL_NUM_SCANCODES] =
 
 static uint8_t keys[SKEY_SCANTABLESIZE] = {0};
 
+// Went down since the last update. Otherwise a very short press would get lost.
+static uint8_t pressed[SKEY_SCANTABLESIZE] = {0};
+
 int g_nSDLWheel = 0;
 int g_bSDLQuit = 0;
+
+void KEY_SetKey(int key, char character, int down)
+{
+  if (down)
+  {
+    SKEY_SET_BIT(keys, key, 1);
+    SKEY_SET_BIT(pressed, key, 1);
+    sKEY->scanCode = (uint8_t)key;
+    if (character != 0)
+    {
+      sKEY->charCode = character;
+    }
+  }
+  else
+  {
+    SKEY_SET_BIT(keys, key, 0);
+    sKEY->scanCode = 0;
+    sKEY->charCode = 0;
+  }
+}
 
 // The only place where SDL events are read.
 static void HandleEvent(const SDL_Event *evt)
@@ -214,22 +237,8 @@ static void HandleEvent(const SDL_Event *evt)
       {
         break;
       }
-      if (evt->type == SDL_KEYDOWN)
-      {
-        SKEY_SET_BIT(keys, map[sc], 1);
-        sKEY->scanCode = map[sc];
-        // If the character is a valid ASCII character...
-        if ((kc >= 32) && (kc < 127))
-        {
-          sKEY->charCode = (char)kc;
-        }
-      }
-      else
-      {
-        SKEY_SET_BIT(keys, map[sc], 0);
-        sKEY->scanCode = 0;
-        sKEY->charCode = 0;
-      }
+      // Only valid ASCII characters
+      KEY_SetKey(map[sc], ((kc >= 32) && (kc < 127)) ? (char)kc : 0, evt->type == SDL_KEYDOWN);
     }
     break;
 
@@ -256,6 +265,7 @@ static void HandleEvent(const SDL_Event *evt)
 static unsigned long KeyboardUpdate(void *dev)
 {
   SDL_Event evt;
+  int i;
 
   // Copy the current key state to be the old key state.
   memcpy(sKEY->steButtons, sKEY->rgbButtons, SKEY_SCANTABLESIZE);
@@ -266,7 +276,11 @@ static unsigned long KeyboardUpdate(void *dev)
   }
 
   // Copy our private key state into the keyboard state structure.
-  memcpy(sKEY->rgbButtons, keys, SKEY_SCANTABLESIZE);
+  for (i = 0; i < SKEY_SCANTABLESIZE; i ++)
+  {
+    sKEY->rgbButtons[i] = keys[i] | pressed[i];
+    pressed[i] = 0;
+  }
 
   return TRUE;
 }

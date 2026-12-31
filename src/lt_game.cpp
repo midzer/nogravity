@@ -59,6 +59,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_struc.h"
 #include "lt_data.h"
 #include "lt_func.h"
+#include "lt_web.h"
 
 typedef struct {
     char Code[32];
@@ -437,6 +438,10 @@ static Task<int> NG_DisplayDropMenu(char **menu)
     int i, ch=0, y, sz=array_size((const char**)menu)-1, ly=pFont->item[0].LY+2, esc=0;
     int stx, sty;
     int32_t p;
+	RW_Interface open; // Only for RW.pOpen
+	sysMemZero(&open, sizeof(open));
+	open.numItem = sz;
+	RW.numOpened++;
     p = MM_heap.push();
     if (GX.View.xmax>400)
     {
@@ -462,12 +467,16 @@ static Task<int> NG_DisplayDropMenu(char **menu)
 
 		sKEY->Update(0);
 		sJOY->Update(0);
+		sMOU->Update(0);
 		sysConHandleInput();
 
 		if (!sysConIsActive())
 		{
 			if (sKEY_IsClicked(s_return))
 				esc=2;
+			else
+			if (sKEY_IsClicked(s_esc))
+				esc=1; // Continue
 
 			dy = (sKEY_IsClicked(s_up)-sKEY_IsClicked(s_down));
 			if (dy)
@@ -499,6 +508,15 @@ static Task<int> NG_DisplayDropMenu(char **menu)
         {
             DrawShadedTexte(menu[i+1], y, pFont, (ch!=i) ? g_SGGame.CI_BLUELIGHT
             : g_SGGame.CI_WHITE);
+
+			// The entries are too small to choose one with the first tap
+			if (!esc && !sysConIsActive() && sMOU_IsClicked(0)
+			&& (int)sMOU->y>=y && (int)sMOU->y<y+ly && (int)sMOU->x>=GX.View.xmax/4 && (int)sMOU->x<=GX.View.xmax*3/4)
+			{
+				if (ch==i || !WebIsTouch())
+					esc = 2;
+				ch = i;
+			}
         }
 
         if (sysConIsActive())
@@ -507,9 +525,11 @@ static Task<int> NG_DisplayDropMenu(char **menu)
         // UNLOCK
         GX.Client->Unlock();
         GX.View.Flip();
+		RW.pOpen = &open;
         co_await NextFrame();
 
     }while(!esc);
+	RW.pOpen = NULL;
 
     NG_AudioPlaySound(NG_AudioGetByName("door")-1, 0);
 	GX.Client->ReleaseSprite(&panel);
@@ -960,6 +980,33 @@ static void RollControl(V3XSCALAR ra)
 	}
 }
 
+#ifdef __EMSCRIPTEN__
+// Like the keyboard, plus dragging a finger over the picture. Whatever the settings say.
+static void NG_ReadTouch(int *dx, int *dy, int *InMax)
+{
+	static float lX, lY;
+	float speed = (float)(1+g_SGSettings.MouseSensitivity+8);
+	float dragX, dragY;
+	int x, y;
+
+	WebReadSteering(&x, &y, &dragX, &dragY);
+	if (x)
+		*dx = x;
+	if (y)
+		*dy = y;
+
+	// A distance, so other than the arrows it doesn't depend on the time
+	dragX = min(max(dragX/10.f, -2.f), 2.f);
+	dragY = min(max(dragY/10.f, -2.f), 2.f);
+	lX = lX * 0.8f + (x*g_cTimer.fCounter + dragX) * speed * 0.2f;
+	lY = lY * 0.8f + (y*g_cTimer.fCounter + dragY) * speed * 0.2f;
+
+	g_pPlayer->Mv.x = -lX;
+	g_pPlayer->Mv.y = lY;
+	*InMax = (int)(16.f*g_cTimer.fCounter);
+}
+#endif
+
 static void NG_ReadInput(int *dx, int *dy, int *InMax)
 {
     sKEY->Update(0);
@@ -992,6 +1039,11 @@ static void NG_ReadInput(int *dx, int *dy, int *InMax)
         else
         {
 			V3XSCALAR ra = 2.f*g_cTimer.fCounter*(float)(1+g_SGSettings.MouseSensitivity+8);
+#ifdef __EMSCRIPTEN__
+			if (WebIsTouch())
+				NG_ReadTouch(dx, dy, InMax);
+			else
+#endif
             switch(g_SGSettings.Ctrl)
 			{
                 case CTRL_Joystick: // Joystick Control
@@ -2727,7 +2779,7 @@ static void NG_DrawHUD()
 
 	 CSP_Color(g_SGGame.CI_WHITE);
 
-    if ((g_SGSettings.Ctrl==CTRL_Mouse)&&(g_SGSettings.DemoMode<2)&&(g_SGGame.CameraMode<CAMERA_NAV)&&(!g_SGSettings.AltMouse))
+    if ((g_SGSettings.Ctrl==CTRL_Mouse)&&(!WebIsTouch())&&(g_SGSettings.DemoMode<2)&&(g_SGGame.CameraMode<CAMERA_NAV)&&(!g_SGSettings.AltMouse))
 		GX.csp.put(sMOU->x, sMOU->y, g_pspHud2->item + 0);
 
 	NG_HudDisplayCamera();
@@ -2925,6 +2977,7 @@ static void NG_UpdateAlarmAndLock(void)
 */
 Task<void> NG_GamePlay(void)
 {
+	WebSetLayout(g_SGSettings.DemoMode>=2 ? WEB_MENU : WEB_MISSION);
     NG_ResetKey();
 
     V3XScene_Viewport_Build(g_SGGame.Scene, &GX.View);
@@ -3005,8 +3058,11 @@ Task<void> NG_GamePlay(void)
 
         if (g_SGObjects.FinCode==GAMESTATE_QUIT)
         {
+			WebSetLayout(WEB_MENU);
             if(co_await NG_QuitGame())
 				g_SGObjects.quit = 1;
+			else
+				WebSetLayout(WEB_MISSION);
         }
 
         if (g_SGObjects.FinCode==GAMESTATE_HELP)
@@ -3014,7 +3070,11 @@ Task<void> NG_GamePlay(void)
             if (g_SGSettings.DemoMode)
 				g_SGObjects.quit=1;
             else
+			{
+				WebSetLayout(WEB_MENU);
 				co_await ShowHelp();
+				WebSetLayout(WEB_MISSION);
+			}
             g_SGObjects.FinCode = 0;
         }
 
@@ -3041,6 +3101,7 @@ Task<void> NG_GamePlay(void)
 
     }while(g_SGObjects.quit==0);
 
+	WebSetLayout(WEB_MENU);
 	if (g_cFXTable.Engine<255)
 		NG_AudioStopSound(g_cFXTable.Engine);
     timer_Stop(&g_cTimer);

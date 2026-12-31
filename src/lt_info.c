@@ -35,6 +35,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "iss_defs.h"
 #include "sysini.h"
 #include "_nginfo.h"
+#include "lt_web.h"
 
 NG_GameSettings g_SGSettings;
 
@@ -189,6 +190,7 @@ void NG_SaveGameInfo(void)
 					);
 
         fclose(in);
+		WebSaveFile("ini");
     }
 #endif
 }

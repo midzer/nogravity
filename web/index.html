@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<!--
+Part of No Gravity, web version. Based on the pages of the web versions of AstroMenace and Breeze 2K.
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+	<title>No Gravity</title>
+	<meta charset="utf-8">
+	<meta name="description" content="No Gravity, a 3D space shooter by realtech VR, for the web">
+	<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1,maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#000000">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<link rel="icon" href="icon.png">
+	<style>
+	:root {
+		--accent: #60a8ff;
+	}
+	a {
+		color: var(--accent);
+	}
+	/* Safari on phones hides its address bar only if the page can scroll: so the page is as high as the screen
+	   without the bar (100vh), and the game as high as what's visible (100dvh). Don't use a fixed body here. */
+	html {
+		height: 100vh;
+		background: black;
+	}
+	body {
+		color: #ccc;
+		font: 16px monospace;
+		margin: 0;
+		position: relative;
+		height: 100vh;
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
+	/* No scrolling by accident in a mission. */
+	body.game {
+		touch-action: none;
+	}
+	/* The picture is always 4:3, with black bars around. The game sets its resolution to this size. */
+	#view {
+		flex: 1;
+		min-height: 0;
+		position: relative;
+		container-type: size;
+	}
+	canvas {
+		--ratio: calc(4 / 3);
+		display: block;
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		width: min(100cqw, 100cqh * var(--ratio)) !important;
+		height: min(100cqh, 100cqw / var(--ratio)) !important;
+		outline: none;
+		touch-action: none;
+	}
+
+	/* Start screen, loading, errors */
+	#overlay {
+		position: absolute;
+		inset: 0 0 auto;
+		min-height: 100%;		/* if it doesn't fit, the page scrolls */
+		box-sizing: border-box;
+		z-index: 1;
+		display: none;
+		flex-direction: column;
+		align-items: center;
+		padding: 20px;
+		text-align: center;
+		background: #000a;
+	}
+	body.start #overlay, body.loading #overlay, body.message #overlay {
+		display: flex;
+	}
+	#start, #loading, #message {
+		display: none;
+		margin: auto;			/* (unlike justify-content, this keeps the top reachable if it doesn't fit) */
+	}
+	body.start #start, body.loading:not(.message) #loading, body.message #message {
+		display: block;
+	}
+	h1 {
+		margin: 0 0 12px;
+		color: var(--accent);
+	}
+	button {
+		font: inherit;
+		color: #fff;
+		background: #222;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px 20px;
+		cursor: pointer;
+	}
+	#play {
+		font-size: 24px;
+		padding: 14px 36px;
+		margin: 12px;
+	}
+	#start small {
+		display: block;
+		line-height: 1.6;
+		color: #999;
+	}
+	body.touch .keyboard, body:not(.touch) .fingers {
+		display: none;
+	}
+	#spinner {
+		width: 48px;
+		height: 48px;
+		margin: 0 auto 16px;
+		border: 3px solid #333;
+		border-left-color: var(--accent);
+		border-radius: 50%;
+		animation: spin 1.1s infinite linear;
+	}
+	@keyframes spin {
+		to { transform: rotate(360deg); }
+	}
+	#message p {
+		max-width: 500px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	body.idle canvas {
+		cursor: none;
+	}
+
+	/* Touch controls: over the picture in landscape, below it in portrait. */
+	#touch {
+		--key: clamp(48px, 16vh, 68px);
+		--edge: 12px;
+		display: none;
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	body.touch:not(.start):not(.loading):not(.message) #touch {
+		display: block;
+	}
+	#touch div {
+		box-sizing: border-box;
+	}
+	.group {
+		position: absolute;
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+		display: grid;
+		gap: 6px;
+		pointer-events: auto;
+		touch-action: none;
+	}
+	.left {
+		left: calc(var(--edge) + env(safe-area-inset-left));
+	}
+	.right {
+		right: calc(var(--edge) + env(safe-area-inset-right));
+	}
+	.key {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid #50b0f0a0;
+		border-radius: 14px;
+		background: #00306050;
+		color: #fff;
+		font-size: 13px;
+		text-shadow: 0 0 3px #000;
+	}
+	.key.held {
+		background: #50b0f0c0;
+	}
+
+	#arrows {
+		grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
+	}
+	#arrows .key { font-size: 22px; }
+	#up { grid-area: 1 / 2; }
+	#left { grid-area: 2 / 1; }
+	#right { grid-area: 2 / 3; }
+	#down { grid-area: 3 / 2; }
+	/* Invisible corners: two directions at once. */
+	#upleft { grid-area: 1 / 1; }
+	#upright { grid-area: 1 / 3; }
+	#downleft { grid-area: 3 / 1; }
+	#downright { grid-area: 3 / 3; }
+	.corner { opacity: 0; }
+
+	#actions {
+		grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
+	}
+	#actions .key { border-radius: 50%; }
+	#weapon { grid-area: 1 / 2; }
+	#lock { grid-area: 1 / 3; }
+	#turbo { grid-area: 2 / 1; }
+	#thrust { grid-area: 3 / 1; }
+	#fire { grid-area: 2 / 2 / 4 / 4; font-size: 18px; }
+	#actions .key { font-size: 11px; }
+	#actions #fire { font-size: 18px; }
+
+	#top {
+		position: absolute;
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(var(--edge) + env(safe-area-inset-right));
+		display: flex;
+		gap: 8px;
+		pointer-events: auto;
+		touch-action: none;
+	}
+	#top .key {
+		width: 52px;
+		height: 40px;
+	}
+	/* The same buttons have other names in menus. A tap on the picture works there, too. */
+	body.game .menu, body:not(.game) .mission {
+		display: none;
+	}
+
+	#notice {
+		position: absolute;
+		z-index: 2;
+		inset: 12px 12px auto;
+		padding: 10px;
+		text-align: center;
+		border-radius: 12px;
+		background: #000c;
+		pointer-events: none;
+	}
+
+	/* Pilot's name, since the game can't open the keyboard of a phone. */
+	#name {
+		display: none;
+		position: absolute;
+		z-index: 3;
+		inset: 0;
+		padding: 20px;
+		align-items: flex-start;
+		justify-content: center;
+		background: #000a;
+	}
+	body.name #name {
+		display: flex;
+	}
+	#name input {
+		font: inherit;
+		min-width: 0;
+		width: 16em;
+		color: #fff;
+		background: #111;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px;
+		margin-right: 8px;
+	}
+	@media (orientation: portrait) {
+		#touch {
+			--key: clamp(44px, 14.5vw, 68px);
+			position: relative;
+			inset: auto;
+			flex: none;
+			height: calc(var(--key) * 3 + 84px + env(safe-area-inset-bottom));
+		}
+	}
+	</style>
+</head>
+<body class="start">
+	<div id="view">
+		<canvas id="canvas" tabindex="-1"></canvas>
+	</div>
+
+	<div id="touch">
+		<div id="arrows" class="group left">
+			<div id="upleft" class="key corner"></div>
+			<div id="up" class="key">▲</div>
+			<div id="upright" class="key corner"></div>
+			<div id="left" class="key">◀</div>
+			<div id="right" class="key">▶</div>
+			<div id="downleft" class="key corner"></div>
+			<div id="down" class="key">▼</div>
+			<div id="downright" class="key corner"></div>
+		</div>
+		<div id="actions" class="group right">
+			<div id="weapon" class="key"><span class="mission">WEAPON</span><span class="menu">BACK</span></div>
+			<div id="lock" class="key mission">LOCK</div>
+			<div id="turbo" class="key mission">TURBO</div>
+			<div id="thrust" class="key mission">THRUST</div>
+			<div id="fire" class="key"><span class="mission">FIRE</span><span class="menu">OK</span></div>
+		</div>
+		<div id="top">
+			<div id="nav" class="key mission">NAV</div>
+			<div id="pause" class="key mission">❚❚</div>
+		</div>
+	</div>
+
+	<div id="notice" role="status" hidden></div>
+
+	<form id="name">
+		<input id="nametext" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Pilot's name">
+		<button>OK</button>
+	</form>
+
+	<div id="overlay">
+		<div id="start">
+			<h1>No Gravity</h1>
+			<button id="play">Click here to load</button>
+			<small>
+				@DOWNLOAD_SIZE@ MB download<br><br>
+				<span class="keyboard">
+					Steer: mouse, or arrow keys if you choose them in the control options<br>
+					Fire: left mouse button or Alt · Speed up: right Shift · Boost: Tab<br>
+					Lock target: Return · Next weapon: mouse wheel or 0<br>
+					Next NAV point: A · Pause: Escape · Help: F1<br>
+					You can change the keys in the options. Gamepads work, too.
+				</span>
+				<span class="fingers">
+					Steer: arrows, or drag a finger over the picture<br>
+					THRUST speeds up · LOCK aims at an enemy<br>
+					NAV goes to the next NAV point when a sector is done
+				</span><br><br>
+				© 1996-2005 realtech VR ·
+				<a href="https://github.com/midzer/nogravity">Source code</a><br>
+				Game: <a href="GPL-2.0.txt">GPL-2.0-or-later</a> · this page: <a href="GPL-3.0.txt">GPL-3.0-or-later</a><br>
+				Graphics, sounds and music: free for personal entertainment or educational purposes
+			</small>
+		</div>
+		<div id="loading">
+			<div id="spinner"></div>
+			<div id="progress">Loading…</div>
+		</div>
+		<div id="message">
+			<p id="text"></p>
+			<button id="retry">Retry</button>
+		</div>
+	</div>
+
+	<script src="touch.js"></script>
+	<script src="page.js"></script>
+</body>
+</html>

@@ -59,6 +59,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "gui_os.h"
 //
 #include "lt_struc.h"
+#include "lt_web.h"
 #include "lt_data.h"
 #include "lt_func.h"
 
@@ -403,7 +404,7 @@ static int RW_RenderSelection(RW_Interface *pInterface)
 	}
 
 	CSP_Color(COLOR_WHITE);
-	if (sMOU->numControllers&&(!RW.isMouseHidden))
+	if (sMOU->numControllers&&(!RW.isMouseHidden)&&(!WebIsTouch()))
 		GX.csp.put(sMOU->x, sMOU->y, g_pFontMenuLrg->item + 54);
 
 	if (sysConIsActive())
@@ -1070,9 +1071,9 @@ static Task<int> NG_PlayerRosterMenu(void)
             }
         }
         MM_heap.pop(-1);
+        NG_RosterSave(); // A browser tab can be closed in the list, too
     }while(ok==0);
 
-    NG_RosterSave();
     g_SGMenuPos.Help = 1;
 
     co_return ok;
@@ -1275,7 +1276,7 @@ static int CallbackMenuMap(RW_Interface *pInterface, int mode)
 
 	}
 
-	if ((sMOU->numControllers)&&(!RW.isMouseHidden))
+	if ((sMOU->numControllers)&&(!RW.isMouseHidden)&&(!WebIsTouch()))
 		GX.csp.put(sMOU->x, sMOU->y, g_pFontMenuLrg->item + 54);
 
 	if (sysConIsActive())
@@ -1783,6 +1784,7 @@ static Task<void> NG_OptionsMenu(void)
 			break;
         }
     }while(ok>=0);
+	NG_SaveGameInfo();
 }
 
 /*------------------------------------------------------------------------
