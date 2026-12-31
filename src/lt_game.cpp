@@ -60,6 +60,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_data.h"
 #include "lt_func.h"
 #include "lt_web.h"
+#include "bench.h"
 
 typedef struct {
     char Code[32];
@@ -2981,6 +2982,9 @@ Task<void> NG_GamePlay(void)
     NG_ResetKey();
 
     V3XScene_Viewport_Build(g_SGGame.Scene, &GX.View);
+
+	if (g_bBench)
+		Bench_Start();
 
 	g_cGameStat.time_start = timer_sec();
     V3X.Time.ms = g_nOldTimer = timer_ms();

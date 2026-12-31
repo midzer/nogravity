@@ -46,7 +46,11 @@ struct channel
   V3XA_HANDLE *sam;
 };
 
-#define MAX_AL_BUFFERS 256
+#define MAX_AL_BUFFERS 16
+
+// The decoder delivers pieces of about 20 ms. Larger ones are cheaper, above all in a browser.
+#define STREAM_BUFFER_SIZE 32768
+#define STREAM_QUEUE 2 // Get more when only this many are left
 
 struct stream
 {
@@ -59,6 +63,8 @@ struct stream
   int first;
   int last;
   ALuint bufs[MAX_AL_BUFFERS];
+  size_t collected;
+  char data[STREAM_BUFFER_SIZE];
 };
 
 static struct channel *g_pchannels;
@@ -370,6 +376,7 @@ static void StreamReset(int stream)
 	g_pstreams[stream].pos = 0;
 	g_pstreams[stream].first = 0;
 	g_pstreams[stream].last = 0;
+	g_pstreams[stream].collected = 0;
 	g_pchannels[g_pstreams[stream].chan].stream = TRUE;
 	ChannelSetSamplingRate(g_pstreams[stream].chan, g_pstreams[stream].rate);
 	ChannelSetVolume(g_pstreams[stream].chan, 1.0);
@@ -423,6 +430,35 @@ static size_t StreamGetPosition(V3XA_STREAM handle)
   return g_pstreams[handle].pos;
 }
 
+static int StreamQueued(const struct stream *stream)
+{
+  return (stream->last + g_nbufsperstream - stream->first) % g_nbufsperstream;
+}
+
+// Give the collected data to OpenAL
+static void StreamSubmit(struct stream *stream)
+{
+  ALint status;
+  ALuint src = g_pchannels[stream->chan].src;
+  if ((stream->collected == 0) || (StreamQueued(stream) >= g_nbufsperstream - 1))
+  {
+    return;
+  }
+  alGenBuffers(1, &stream->bufs[stream->last]);
+  alBufferData(stream->bufs[stream->last], stream->fmt, stream->data, (ALsizei)stream->collected, stream->rate);
+  alSourceQueueBuffers(src, 1, &stream->bufs[stream->last]);
+  stream->last = (stream->last + 1) % g_nbufsperstream;
+  stream->collected = 0;
+  if (stream->play)
+  {
+    alGetSourcei(src, AL_SOURCE_STATE, &status);
+    if (status != AL_PLAYING)
+    {
+      alSourcePlay(src);
+    }
+  }
+}
+
 static int StreamPoll(V3XA_STREAM handle)
 {
   ALint processed;
@@ -452,10 +488,13 @@ static int StreamPoll(V3XA_STREAM handle)
     }
     processed --;
    }
-  if (((g_pstreams[handle].last >= g_pstreams[handle].first) &&
-       (g_pstreams[handle].last - g_pstreams[handle].first <= 20)) ||
-      ((g_pstreams[handle].last < g_pstreams[handle].first) &&
-       (g_pstreams[handle].last + g_nbufsperstream - g_pstreams[handle].first <= 20)))
+  // The end of a track doesn't fill the last buffer
+  if (StreamQueued(&g_pstreams[handle]) == 0)
+  {
+    StreamSubmit(&g_pstreams[handle]);
+  }
+
+  if (StreamQueued(&g_pstreams[handle]) <= STREAM_QUEUE)
   {
     ret_code = 0;
   }
@@ -470,35 +509,25 @@ static void StreamSetVolume(V3XA_STREAM handle, float volume)
 
 static int StreamLoad(V3XA_STREAM handle, void *data, size_t size)
 {
-  ALint status;
-//  ALint queued;
-  int ret_code = -1;
-  if ((g_pstreams[handle].last != g_pstreams[handle].first - 2) &&
-      (g_pstreams[handle].last - g_nbufsperstream != g_pstreams[handle].first - 2))
+  struct stream *stream = &g_pstreams[handle];
+  const char *from = (const char *)data;
+  while (size > 0)
   {
-    alGenBuffers(1, &g_pstreams[handle].bufs[g_pstreams[handle].last]);
-    alBufferData(g_pstreams[handle].bufs[g_pstreams[handle].last], g_pstreams[handle].fmt, data, size, g_pstreams[handle].rate);
-    alSourceQueueBuffers(g_pchannels[g_pstreams[handle].chan].src, 1, &g_pstreams[handle].bufs[g_pstreams[handle].last]);
-    g_pstreams[handle].last ++;
-    if (g_pstreams[handle].last >= g_nbufsperstream)
+    size_t part = min(size, sizeof(stream->data) - stream->collected);
+    if (part == 0)
     {
-      g_pstreams[handle].last = 0;
+      return -1; // The queue is full
     }
-    if ((g_pstreams[handle].play) &&
-        (((g_pstreams[handle].last >= g_pstreams[handle].first) &&
-          (g_pstreams[handle].last - g_pstreams[handle].first > 2)) ||
-         ((g_pstreams[handle].last < g_pstreams[handle].first) &&
-          (g_pstreams[handle].last + g_nbufsperstream - g_pstreams[handle].first > 2))))
+    memcpy(stream->data + stream->collected, from, part);
+    stream->collected += part;
+    from += part;
+    size -= part;
+    if (stream->collected == sizeof(stream->data))
     {
-      alGetSourcei(g_pchannels[g_pstreams[handle].chan].src, AL_SOURCE_STATE, &status);
-      if (status != AL_PLAYING)
-      {
-        alSourcePlay(g_pchannels[g_pstreams[handle].chan].src);
-      }
+      StreamSubmit(stream);
     }
-    ret_code = 0;
   }
-  return ret_code;
+  return 0;
 }
 
 static int StreamStart(V3XA_STREAM handle)

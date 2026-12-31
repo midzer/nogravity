@@ -31,10 +31,13 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "_rlx32.h"
 #include "systools.h"
 #include "systime.h"
+#include "bench.h"
 
 // Time in millisecond
 uint32_t timer_ms(void)
 {
+  if (g_iBenchClock >= 0)
+    return (uint32_t)(g_iBenchClock / 1000);
   // Return the value from SDL_GetTicks(), which returns time in ms.
   return (uint32_t)SDL_GetTicks();
 }
@@ -42,6 +45,8 @@ uint32_t timer_ms(void)
 // Time in seconds
 uint32_t timer_sec(void)
 {
+  if (g_iBenchClock >= 0)
+    return (uint32_t)(g_iBenchClock / 1000000);
   // Return the value from SDL_GetTicks(), converting to seconds.
   return (uint32_t)(SDL_GetTicks() / 1000);
 }
@@ -58,6 +63,8 @@ static const int64_t g_iFreq = 1000000;
 // Time in microseconds
 static int64_t GetTick(void)
 {
+	if (g_iBenchClock >= 0)
+		return g_iBenchClock;
 	return (int64_t)((double)SDL_GetPerformanceCounter() * (double)g_iFreq / (double)SDL_GetPerformanceFrequency());
 }
 
@@ -84,6 +91,9 @@ void timer_Update(SYS_TIMER *tm)
 	tm->tEnd = GetTick();
 	ticks_passed = tm->tEnd - tm->tStart;
 	g_fFramePeriod = (double)ticks_to_wait / (double)g_iFreq;
+
+	if (g_iBenchClock >= 0)
+		ticks_to_wait = ticks_passed = g_iFreq / 70;
 
 #ifdef __EMSCRIPTEN__
 	// A browser can't wait here, see Frame() in _stublinux.cpp. The game divides by

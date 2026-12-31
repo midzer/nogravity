@@ -22,6 +22,7 @@ add_executable(nogravity ${ENGINE} ${GAME}
 	rlx32/src/linux/_stublinux.cpp
 	rlx32/src/linux/sdl_video.c
 	rlx32/src/linux/snd.c
+	rlx32/src/linux/bench.c
 	rlx32/src/linux/sysdbg.c
 	rlx32/src/linux/sysjoy.c
 	rlx32/src/linux/syskeyb.c

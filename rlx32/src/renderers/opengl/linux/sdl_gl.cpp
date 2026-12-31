@@ -95,7 +95,6 @@ static void CheckVerticalSync(void)
 static void RLXAPI Flip(void)
 {
   Batch_Flush();
-  glFinish();
   SDL_GL_SwapWindow(g_pWindow);
   Batch_Clear(GL_COLOR_BUFFER_BIT); // for the borders
   CheckVerticalSync();

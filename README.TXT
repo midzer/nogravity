@@ -44,7 +44,8 @@ Download the No Gravity (Game Data only) for All (choose this option for Game Da
 copy NOGRAVITY.RMX into the folder that you start the game from, and run build/nogravity.
 
 
-For the web version, see web/build.sh.
+For the web version, see web/build.sh.  Test it with web/test.mjs.
+How fast it is: docs/web-performance.md ("nogravity --bench 1" measures it).
 
 
 For Windows users, you need to do the following steps : 

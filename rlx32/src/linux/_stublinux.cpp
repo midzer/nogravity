@@ -32,6 +32,7 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "_stub.h"
 
 #include "task.h"
+#include "bench.h"
 
 extern "C" int g_bSDLQuit; // syskeyb.c
 extern "C" double g_fFramePeriod; // systime.c
@@ -43,8 +44,26 @@ int STUB_TaskControl(void)
   return g_bSDLQuit;
 }
 
-static void Startup(void)
+static double Now(void) // in ms
 {
+  return (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency();
+}
+
+// Everything up to the next picture
+static bool Run(void)
+{
+  double start = Now();
+  bool running = TaskRun();
+  Bench_Frame(Now() - start);
+  return running;
+}
+
+static void Startup(int argc, char *argv[])
+{
+  if (argc > 1 && strcmp(argv[1], "--bench") == 0)
+  {
+    g_bBench = argc > 2 ? atoi(argv[2]) : 1;
+  }
   STUB_OsStartup(NULL);
   STUB_Default();
   STUB_OsCustom(NULL);
@@ -83,7 +102,7 @@ static void Frame(void)
   }
   last = now;
 
-  if (!TaskRun())
+  if (!Run())
   {
     emscripten_cancel_main_loop();
     Shutdown(false);
@@ -93,7 +112,7 @@ static void Frame(void)
 
 int main(int argc, char *argv[])
 {
-  Startup();
+  Startup(argc, argv);
   WebSetLayout(WEB_MENU);
   emscripten_set_main_loop(Frame, 0, 0);
   return 0;
@@ -106,11 +125,11 @@ int main(int argc, char *argv[])
   // When we finish, call SDL_Quit to make sure we're all tidied up.
   atexit(SDL_Quit);
 
-  Startup();
+  Startup(argc, argv);
 
   // Closing the window stops the game wherever it is
   bool running;
-  while ((running = TaskRun()) && !g_bSDLQuit)
+  while ((running = Run()) && !g_bSDLQuit)
   {
   }
   Shutdown(running);

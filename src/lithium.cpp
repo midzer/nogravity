@@ -56,6 +56,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "iss_defs.h"
 #include "iss_fx.h"
 //
+#include "bench.h"
 #include "lt_struc.h"
 #include "lt_data.h"
 #include "lt_func.h"
@@ -332,8 +333,17 @@ Task<void> STUB_MainCode(void)
 #endif
     NG_NetInitialize();
 
+	if (g_bBench)
+	{
+		// See bench.h
+		g_SGSettings.Menu = 0;
+		g_SGSettings.DemoMode = 2;
+		g_SGSettings.VerticalSync = 0;
+		g_SGGame.Demo = g_bBench - 1;
+	}
 #ifndef _DEBUG
-	co_await NG_PlayPresentsGame();
+	else
+		co_await NG_PlayPresentsGame();
 #endif
 
 	MM_heap.reset();
