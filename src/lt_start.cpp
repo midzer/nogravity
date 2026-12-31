@@ -60,7 +60,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_data.h"
 #include "lt_func.h"
 
-#ifndef __amigaos__
+#if !defined(__amigaos__) && !defined(__EMSCRIPTEN__) // no threads
 #define USE_MUTEX
 extern SYS_MUTEX m_Mutex;
 #endif
@@ -1324,9 +1324,6 @@ static void NG_InitGameDisplay(void)
 		V3X.Client->Capabilities|=GXSPEC_ENABLEFILTERING;
     else
 		V3X.Client->Capabilities&=~GXSPEC_ENABLEFILTERING;
-
-	if (g_SGSettings.TexPOT)
-		V3X.Client->Capabilities&=~GXSPEC_NONPOWOF2;
 
 	if (g_SGSettings.Dithering)
 		V3X.Client->Capabilities|=GXSPEC_ENABLEDITHERING;

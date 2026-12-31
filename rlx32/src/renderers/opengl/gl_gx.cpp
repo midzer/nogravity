@@ -24,547 +24,170 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 */
 //-------------------------------------------------------------------------
 
-#include "gl_v3x.h"
+#include "gl_batch.h"
 #include "_rlx.h"
 #include "v3xdefs.h"
 #include "v3xrend.h"
 #include "fixops.h"
 
+static const uint8_t *GetColor(uint32_t colour, int alpha)
+{
+    static rgb32_t cl;
+    g_pRLX->pfGetPixelFormat((rgb24_t*)&cl, colour);
+    cl.a = (uint8_t)alpha;
+    return (const uint8_t *)&cl;
+}
+
 static void  CALLING_C drawAnyLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin( GL_LINES );
-    glVertex2i( x1, y1 );
-    glVertex2i( x2, y2 );
-    glEnd();
+    Batch_SetState(0, BATCH_OPAQUE, BATCH_DEPTH_OFF);
+    Batch_Line(x1, y1, x2, y2, GetColor(colour, 255));
 }
 
 static void  CALLING_C drawHorizontalLine(int32_t x1, int32_t y1, int32_t lx, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin( GL_LINES );
-    glVertex2i( x1, y1 );
-    glVertex2i( x1+lx, y1 );
-    glEnd();
+    drawAnyLine(x1, y1, x1 + lx, y1, colour);
 }
 
 static void  CALLING_C drawVerticalLine(int32_t x1, int32_t y1, int32_t lx, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin( GL_LINES );
-    glVertex2i( x1, y1 );
-    glVertex2i( x1, y1+lx );
-    glEnd();
+    drawAnyLine(x1, y1, x1, y1 + lx, colour);
 }
 
 static void  CALLING_C drawWiredRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin(GL_LINE_LOOP);
-    glVertex2i( x1, y2 );
-    glVertex2i( x2, y2 );
-    glVertex2i( x2, y1 );
-	glVertex2i( x1, y1 );
-    glEnd();
+    drawAnyLine(x1, y2, x2, y2, colour);
+    drawAnyLine(x2, y2, x2, y1, colour);
+    drawAnyLine(x2, y1, x1, y1, colour);
+    drawAnyLine(x1, y1, x1, y2, colour);
 }
 
 static void  CALLING_C drawShadedRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, void *palette)
 {
-    rgb32_t cl;
-	g_pRLX->pfGetPixelFormat((rgb24_t*)&cl, g_pRLX->pGX->csp_cfg.color);
-	cl.a = (uint8_t)g_pRLX->pGX->csp_cfg.alpha;
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColor4ubv((const GLubyte *)&cl);
-    glBegin( GL_QUADS );
-    glVertex2i( x1, y1 );
-    glVertex2i( x1, y2 );
-    glVertex2i( x2+1, y2 );
-    glVertex2i( x2+1, y1 );
-    glEnd();
-    glDisable(GL_BLEND);
+    UNUSED(palette);
+    Batch_SetState(0, BATCH_ALPHA, BATCH_DEPTH_OFF);
+    Batch_Rect(x1, y1, x2 + 1, y2, 0.f, 0.f, GetColor(g_pRLX->pGX->csp_cfg.color, g_pRLX->pGX->csp_cfg.alpha));
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void  CALLING_C drawMeshedRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
-*
-* DESCRIPTION :
-*
-*/
 static void  CALLING_C drawMeshedRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
 {
-    rgb32_t cl;
-    g_pRLX->pfGetPixelFormat((rgb24_t*)&cl, colour); cl.a = (uint8_t)g_pRLX->pGX->csp_cfg.alpha;
-    glColor4ubv((const GLubyte *)&cl);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_BLEND);
-    glBegin( GL_QUADS );
-    glVertex2i( x1, y1 );
-    glVertex2i( x1, y2 );
-    glVertex2i( x2+1, y2 );
-    glVertex2i( x2+1, y1 );
-    glEnd();
-    glDisable(GL_BLEND);
+    Batch_SetState(0, BATCH_ALPHA, BATCH_DEPTH_OFF);
+    Batch_Rect(x1, y1, x2 + 1, y2, 0.f, 0.f, GetColor(colour, g_pRLX->pGX->csp_cfg.alpha));
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void  CALLING_C drawFilledRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
-*
-* DESCRIPTION :
-*
-*/
 static void  CALLING_C drawFilledRect(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin( GL_QUADS );
-    glVertex2i( x1, y1 );
-    glVertex2i( x1, y2 );
-    glVertex2i( x2+1, y2 );
-    glVertex2i( x2+1, y1 );
-    glEnd();
+    Batch_SetState(0, BATCH_OPAQUE, BATCH_DEPTH_OFF);
+    Batch_Rect(x1, y1, x2 + 1, y2, 0.f, 0.f, GetColor(colour, 255));
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void  CALLING_C drawPixel(int32_t x, int32_t y, uint32_t colour)
-*
-* DESCRIPTION :
-*
-*/
 static void  CALLING_C drawPixel(int32_t x, int32_t y, uint32_t colour)
 {
-    rgb24_t cl;
-    g_pRLX->pfGetPixelFormat(&cl, colour);
-    glColor3ubv((const GLubyte *)&cl);
-    glBegin( GL_POINTS );
-    glVertex2i( x, y );
-    glEnd();
+    drawFilledRect(x, y, x, y + 1, colour);
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void CALLING_C clearBackBuffer(void)
-*
-* DESCRIPTION :
-*
-*/
 static void CALLING_C clearBackBuffer(void)
 {
-    glClear(GL_COLOR_BUFFER_BIT);
+    Batch_Clear(GL_COLOR_BUFFER_BIT);
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void CALLING_C clearVideo(void)
-*
-* DESCRIPTION :
-*
-*/
 static void CALLING_C clearVideo(void)
 {
-    glClear(GL_COLOR_BUFFER_BIT);
+    Batch_Clear(GL_COLOR_BUFFER_BIT);
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void CALLING_C waitDrawing(void)
-*
-* DESCRIPTION :
-*
-*/
 static void CALLING_C waitDrawing(void)
 {
-    glFinish();
+    Batch_Flush();
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void CALLING_C setPalette(uint32_t a, uint32_t b, void * pal)
-*
-* DESCRIPTION :
-*
-*/
 static void CALLING_C setPalette(uint32_t a, uint32_t b, void * pal)
 {
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static uint32_t CALLING_C getPixel(int32_t x, int32_t y)
-*
-* DESCRIPTION :
-*
-*/
+// The game never reads from the screen.
 static uint32_t CALLING_C getPixel(int32_t x, int32_t y)
 {
-    uint32_t buffer;
-    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &buffer);
-    return buffer;
+    return 0;
 }
 
-/*------------------------------------------------------------------------
-*
-* PROTOTYPE  :  static void  CALLING_C blit(uint32_t dest, uint32_t src)
-*
-* DESCRIPTION :
-*
-*/
 static void CALLING_C blit(uint32_t dest, uint32_t src)
 {
-	if (src == 0)
-	{
-		glReadPixels(0,0,g_pRLX->pGX->View.lWidth, g_pRLX->pGX->View.lHeight, GL_RGB, GL_UNSIGNED_BYTE,
-			g_pRLX->pGX->Surfaces.lpSurface[dest]);
-	}
-	else
-	if (dest == 0)
-	{
-		glDrawPixels(g_pRLX->pGX->View.lWidth, g_pRLX->pGX->View.lHeight, GL_RGB, GL_UNSIGNED_BYTE,
-			g_pRLX->pGX->Surfaces.lpSurface[src]);
-	}
-
 }
 
 static void CALLING_C setCursor(int32_t x, int32_t y){}
 static void CALLING_C copyCursor(uint8_t *map){}
 
-static void SetPolyRenderState(GXSPRITE *sp, unsigned mode, rgb32_t *cl)
+enum SpriteMode
 {
-    GXSPRITEGL* pSprite = (GXSPRITEGL*)sp->handle;
-    g_pRLX->pfGetPixelFormat((rgb24_t*)cl, g_pRLX->pGX->csp_cfg.color);
+    SPRITE_KEYED, // with transparent pixels
+    SPRITE_OPAQUE,
+    SPRITE_ADD,
+    SPRITE_ALPHA
+};
 
-	glEnable(pSprite->target);
-	glBindTexture(pSprite->target, pSprite->handle);
-
-	switch(mode) {
-        case 1: // Opacity
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			cl->a = 255;
-        break;
-        case 2:  // Opaque
-			glDisable(GL_BLEND);
-			cl->a = 255;
-        break;
-        case 3:  // Additive
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_ONE, GL_ONE);
-			cl->a = 255;
-        break;
-        case 4:  // Alpha
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			cl->a = (uint8_t)g_pRLX->pGX->csp_cfg.alpha;
-        break;
-		case 5:  // Sub
-			glEnable(GL_BLEND);
-			glBlendFunc(GL_ONE, GL_ONE);
-			cl->a = 255;
-        break;
-    }
-}
-
-static void DrawSpritePoly(int32_t x, int32_t y, GXSPRITE *sp, int mode)
+static void DrawSprite(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly, SpriteMode mode)
 {
+    static const BatchBlend blend[] = { BATCH_ALPHA, BATCH_OPAQUE, BATCH_ADD, BATCH_ALPHA };
     GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
-	rgb32_t cl;
-    int lx = x + sp->LX;
-    int ly = y + sp->LY;
-	SYS_ASSERT(pSprite);
-    SetPolyRenderState(sp, mode, &cl);
-
-    glBegin(GL_QUADS);
-		glColor4ubv((const GLubyte *)&cl);
-		glTexCoord2f(0.f, 0.f);
-		glVertex2i(x, y );
-		glTexCoord2f(0.f, pSprite->v);
-		glVertex2i(x, ly);
-		glTexCoord2f(pSprite->u, pSprite->v);
-		glVertex2i(lx, ly);
-		glTexCoord2f(pSprite->u, 0.f);
-		glVertex2i(lx, y);
-    glEnd();
-
-	glDisable(pSprite->target);
-	if (mode>=3)
-	{
-		glDisable(GL_BLEND);
-	}
+    SYS_ASSERT(pSprite);
+    Batch_SetState(pSprite->handle, blend[mode], BATCH_DEPTH_OFF);
+    Batch_Rect(x, y, x + lx, y + ly, 1.f, 1.f,
+        GetColor(g_pRLX->pGX->csp_cfg.color, mode == SPRITE_ALPHA ? g_pRLX->pGX->csp_cfg.alpha : 255));
 }
 
-static void CALLING_C gl_cspput(int32_t x, int32_t y, GXSPRITE *sp)
+template<SpriteMode mode> static void CALLING_C gl_csp(int32_t x, int32_t y, GXSPRITE *sp)
 {
-    DrawSpritePoly(x, y, sp, 1);
+    DrawSprite(sp, x, y, sp->LX, sp->LY, mode);
 }
 
-static void CALLING_C gl_csppset(int32_t x, int32_t y, GXSPRITE *sp)
+template<SpriteMode mode> static void CALLING_C gl_csp_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
 {
-    DrawSpritePoly(x, y, sp, 2);
+    DrawSprite(sp, x, y, lx, ly, mode);
 }
 
-static void CALLING_C gl_cspadd(int32_t x, int32_t y, GXSPRITE *sp)
-{
-    DrawSpritePoly(x, y, sp, 3);
-}
-
-static void CALLING_C gl_csp50(int32_t x, int32_t y, GXSPRITE *sp)
-{
-    DrawSpritePoly(x, y, sp, 4);
-}
-
-static void CALLING_C gl_cspsub(int32_t x, int32_t y, GXSPRITE *sp)
-{
-    DrawSpritePoly(x, y, sp, 5);
-}
-
-static void CALLING_C gl_cspalpha(int32_t x, int32_t y, GXSPRITE *sp)
-{
-    DrawSpritePoly(x, y, sp, 4);
-}
-
-static void DrawSpritePolyZoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly, int mode)
-{
-	rgb32_t cl;
-    GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
-	SYS_ASSERT(pSprite);
-    SetPolyRenderState(sp, mode, &cl);
-    glBegin(GL_QUADS);
-		glColor4ubv((const GLubyte *)&cl);
-		glTexCoord2f(0.f, 0.f);
-		glVertex2i(x, y );
-		glTexCoord2f(0.f, pSprite->v);
-		glVertex2i(x, y+ly);
-		glTexCoord2f(pSprite->u, pSprite->v);
-		glVertex2i(x+lx, y+ly);
-		glTexCoord2f(pSprite->u, 0.f);
-		glVertex2i(x+lx, y);
-    glEnd();
-	glDisable(GL_BLEND);
-	glDisable(pSprite->target);
-}
-
-static void CALLING_C gl_cspput_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 1);
-}
-
-static void CALLING_C gl_csppset_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 2);
-}
-
-static void CALLING_C gl_cspadd_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 3);
-}
-
-static void CALLING_C gl_csp50_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 4);
-}
-
-static void CALLING_C gl_cspsub_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 5);
-}
-
-static void CALLING_C gl_cspalpha_zoom(GXSPRITE *sp, int32_t x, int32_t y, int32_t lx, int32_t ly)
-{
-    DrawSpritePolyZoom(sp, x,y, lx, ly, 4);
-}
-
-static int isPowerOfTwo(int w, int *j)
-{
-	int n = 0;
-	while((1<<n)<w)
-		n++;
-
-	*j = n;
-
-	if ((1<<n) == w)
-		return 1;
-
-	return 0;
-}
-
-// Stretch an image
-static uint8_t * StretchPoint(const uint8_t *src_buf, int src_lx, int src_ly, int dst_lx, int dst_ly, int bytesPerPixel)
-{
-	uint8_t *dst_buf = 0;
-	int dy = VDIV(src_ly, dst_ly);
-	int dx = VDIV(src_lx, dst_lx);
-
-	if (bytesPerPixel == 4)
-	{
-		dst_buf = (uint8_t*)g_pRLX->mm_std->malloc(dst_lx * dst_ly * bytesPerPixel);
-		uint32_t *d = (uint32_t*)dst_buf;
-		int v16, i;
-		for (v16=0, i=dst_ly;i!=0;v16+=dy, i--)
-		{
-			const uint32_t *w = (const uint32_t*)src_buf + (v16>>16)* src_lx;
-			int u16, j;
-			for (u16=0, j=dst_lx;j!=0;u16+=dx, d++, j--)
-				*d = w[u16>>16];
-		}
-	}
-	else
-	if (bytesPerPixel == 3)
-	{
-		dst_buf = (uint8_t*)g_pRLX->mm_std->malloc(dst_lx * dst_ly * bytesPerPixel);
-		rgb24_t *d = (rgb24_t*)dst_buf;
-		int v16, i;
-		for (v16=0, i=dst_ly;i!=0;v16+=dy, i--)
-		{
-			const rgb24_t *w = (const rgb24_t*)src_buf + (v16>>16)* src_lx;
-			int u16, j;
-			for (u16=0, j=dst_lx;j!=0;u16+=dx, d++, j--)
-				*d = w[u16>>16];
-		}
-	}
-	return dst_buf;
-}
-
+// Images come with a palette, or with red, green and blue bytes.
 static void RLXAPI GL_DownloadSprite(GXSPRITE *sp, rgb24_t *colorTable, int bpp)
 {
-	GXSPRITEGL *pSprite = (GXSPRITEGL*) g_pRLX->mm_std->malloc(sizeof(GXSPRITEGL));
-	uint8_t *src_buf = sp->data;
-	int lx, ly, src_lx, src_ly;
-	GLenum texture_type = GL_UNSIGNED_BYTE;
-	GLenum texture_fmt =
-#ifdef __BIG_ENDIAN__
-	 GL_RGBA
-#else
-	 GL_RGBA
-#endif
-	 ;
+    GXSPRITEGL *pSprite = (GXSPRITEGL*) g_pRLX->mm_std->malloc(sizeof(GXSPRITEGL));
+    GLenum format = bpp == 3 ? GL_RGB : GL_RGBA;
 
-	int t1 = isPowerOfTwo(sp->LX, &lx);
-	int t2 = isPowerOfTwo(sp->LY, &ly);
+    glGenTextures(1, &pSprite->handle);
+    Batch_BindTexture(pSprite->handle);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // Without this WebGL 1 would only accept powers of two.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-	if ((t1+t2 == 2) || gl_ARB_texture_non_power_of_two)
-	{
-		pSprite->u = 1.f;
-		pSprite->v = 1.f;
-		pSprite->target = GL_TEXTURE_2D;
-	}
-	else
-	{
-		pSprite->u = (float)sp->LX;
-		pSprite->v = (float)sp->LY;
-		pSprite->target = GL_TEXTURE_RECTANGLE_ARB;
-	}
+    if (sp->data)
+    {
+        uint8_t *pixels = sp->data;
+        if (bpp == 1)
+        {
+            pixels = (uint8_t*)g_pRLX->mm_std->malloc(sp->LX * sp->LY * 4);
+            g_pRLX->pfSmartConverter(pixels, NULL, 4, sp->data, colorTable, 1, sp->LX*sp->LY);
+        }
+        glTexImage2D(GL_TEXTURE_2D, 0, format, sp->LX, sp->LY, 0, format, GL_UNSIGNED_BYTE, pixels);
+        if (pixels != sp->data)
+            g_pRLX->mm_std->free(pixels);
+    }
 
-	if ((bpp == 3) && src_buf)
-	{
-		texture_fmt = GL_RGB;
-	}
-	else
-	if ((bpp == 1) && src_buf)
-	{
-		src_buf = (uint8_t*)g_pRLX->mm_std->malloc(sp->LX * sp->LY * 4);
-
-#ifdef USE_ARGB_TEXTURE
-		g_pRLX->pGX->View.ColorMask.RedFieldPosition   = 8;
-		g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 16;
-		g_pRLX->pGX->View.ColorMask.BlueFieldPosition  = 24;
-		g_pRLX->pGX->View.ColorMask.RsvdFieldPosition  = 0;
-#endif
-		g_pRLX->pfSmartConverter(src_buf, NULL, 4, sp->data, colorTable, 1, sp->LX*sp->LY);
-
-#ifdef USE_ARGB_TEXTURE
-		g_pRLX->pGX->View.ColorMask.RedFieldPosition   = 0;
-		g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 8;
-		g_pRLX->pGX->View.ColorMask.BlueFieldPosition  = 16;
-		g_pRLX->pGX->View.ColorMask.RsvdFieldPosition  = 24;
-        texture_type = GL_UNSIGNED_INT_8_8_8_8_REV;
-        texture_fmt = GL_BGRA_EXT; // Assume all renderers support this ..
-#endif
-
-		bpp = 4;
-	}
-
-	src_lx = sp->LX;
-	src_ly = sp->LY;
-    if ((!(g_pRLX->pV3X->Client->Capabilities&GXSPEC_NONPOWOF2)) && (pSprite->target == GL_TEXTURE_RECTANGLE_ARB))
-	{
-		uint8_t *dst_buf;
-		if (sp->data!=src_buf)
-			dst_buf = src_buf;
-		else
-			dst_buf = 0;
-		src_buf = StretchPoint(src_buf, sp->LX, sp->LY, 1<<lx, 1<<ly, bpp);
-		pSprite->u = 1.f;
-		pSprite->v = 1.f;
-		pSprite->target = GL_TEXTURE_2D;
-		if (dst_buf)
-			g_pRLX->mm_std->free(dst_buf);
-		src_lx = 1<<lx;
-		src_ly = 1<<ly;
-	}
-
-	glGenTextures(1, &pSprite->handle);
-	glBindTexture(pSprite->target, pSprite->handle);
-	if (gl_APPLE_client_storage && (sp->data==src_buf))
-	{
-		glPixelStorei(GL_UNPACK_CLIENT_STORAGE_APPLE, TRUE);
-	}
-
-#ifdef GL_GENERATE_MIPMAP
-	if (gl_SGIS_generate_mipmap)
-	{
-		glTexParameteri(pSprite->target, GL_GENERATE_MIPMAP, GL_FALSE);
-	}
-#endif
-
-    glTexParameteri( pSprite->target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri( pSprite->target, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-    glTexParameteri( pSprite->target, GL_TEXTURE_WRAP_S, GL_CLAMP );
-    glTexParameteri( pSprite->target, GL_TEXTURE_WRAP_T, GL_CLAMP );
-
-	if (src_buf)
-	{
-		glTexImage2D(pSprite->target, 0, bpp, src_lx, src_ly, 0, texture_fmt, texture_type, src_buf);
-
-		if (sp->data!=src_buf)
-			g_pRLX->mm_std->free(src_buf);
-	}
-
-	sp->handle = pSprite;
-
-	glBindTexture(pSprite->target, 0);
-	if (gl_APPLE_client_storage)
-	{
-		glPixelStorei(GL_UNPACK_CLIENT_STORAGE_APPLE, FALSE);
-	}
+    sp->handle = pSprite;
 }
 
 static void RLXAPI GL_ReleaseSprite(GXSPRITE *sp)
 {
-	GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
+    GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
     if (sp->data)
-	{
-		g_pRLX->mm_heap->free(sp->data);
-		sp->data = NULL;
-	}
+    {
+        g_pRLX->mm_heap->free(sp->data);
+        sp->data = NULL;
+    }
 
     if (pSprite)
     {
-        if (pSprite->handle)
-		{
-            glDeleteTextures (1, (const GLuint *)&pSprite->handle );
-		}
+        Batch_DeleteTexture(pSprite->handle);
         g_pRLX->mm_std->free(sp->handle);
         sp->handle = NULL;
     }
@@ -572,41 +195,15 @@ static void RLXAPI GL_ReleaseSprite(GXSPRITE *sp)
 
 static unsigned RLXAPI GL_UpdateSprite(GXSPRITE *sp, const uint8_t *bitmap, const rgb24_t *colorTable)
 {
-	GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
-	if (pSprite)
+    GXSPRITEGL *pSprite = (GXSPRITEGL *)sp->handle;
+    if (pSprite)
     {
-       GLenum texture_fmt =
-#ifdef __BIG_ENDIAN__
-		GL_RGBA
-#else
-		GL_RGBA
-#endif
-        ;
-        GLenum texture_type = GL_UNSIGNED_BYTE;
-		uint8_t *src_buf = (uint8_t*)g_pRLX->mm_std->malloc(sp->LX*sp->LY*4);
-
-#ifdef USE_ARGB_TEXTURE
-		g_pRLX->pGX->View.ColorMask.RedFieldPosition   = 8;
-		g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 16;
-		g_pRLX->pGX->View.ColorMask.BlueFieldPosition  = 24;
-		g_pRLX->pGX->View.ColorMask.RsvdFieldPosition  = 0;
-#endif
-		g_pRLX->pfSmartConverter(src_buf, NULL, 4, (void*)bitmap, (rgb24_t*)colorTable, 1, sp->LX*sp->LY);
-
-#ifdef USE_ARGB_TEXTURE
-		g_pRLX->pGX->View.ColorMask.RedFieldPosition   = 0;
-		g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 8;
-		g_pRLX->pGX->View.ColorMask.BlueFieldPosition  = 16;
-		g_pRLX->pGX->View.ColorMask.RsvdFieldPosition  = 24;
-        texture_type = GL_UNSIGNED_INT_8_8_8_8_REV;
-        texture_fmt = GL_BGRA_EXT; // Assume all renderers support this ..
-#endif
-
-		glBindTexture(pSprite->target, pSprite->handle);
-		glTexSubImage2D(pSprite->target, 0, 0, 0, sp->LX, sp->LY, texture_fmt, texture_type, src_buf);
-		g_pRLX->mm_std->free(src_buf);
-		glBindTexture(pSprite->target, 0);
-
+        uint8_t *pixels = (uint8_t*)g_pRLX->mm_std->malloc(sp->LX*sp->LY*4);
+        g_pRLX->pfSmartConverter(pixels, NULL, 4, (void*)bitmap, (rgb24_t*)colorTable, 1, sp->LX*sp->LY);
+        Batch_Flush();
+        Batch_BindTexture(pSprite->handle);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, sp->LX, sp->LY, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        g_pRLX->mm_std->free(pixels);
     }
 
     return 0;
@@ -636,21 +233,21 @@ GXGRAPHICINTERFACE GI_OpenGL =
 
 GXSPRITEINTERFACE CSP_OpenGL = {
     0,
-    gl_cspput,
-    gl_csppset,
-    gl_csppset,
+    gl_csp<SPRITE_KEYED>,
+    gl_csp<SPRITE_OPAQUE>,
+    gl_csp<SPRITE_OPAQUE>,
     //
-    gl_csp50,
-    gl_cspadd,
-    gl_cspsub,
-    gl_cspalpha,
+    gl_csp<SPRITE_ALPHA>,
+    gl_csp<SPRITE_ADD>,
+    gl_csp<SPRITE_ADD>,
+    gl_csp<SPRITE_ALPHA>,
     //
-    gl_csppset_zoom,
-    gl_cspput_zoom,
-    gl_csp50_zoom,
-    gl_cspadd_zoom,
-    gl_cspsub_zoom,
-    gl_cspalpha_zoom
+    gl_csp_zoom<SPRITE_OPAQUE>,
+    gl_csp_zoom<SPRITE_KEYED>,
+    gl_csp_zoom<SPRITE_ALPHA>,
+    gl_csp_zoom<SPRITE_ADD>,
+    gl_csp_zoom<SPRITE_ADD>,
+    gl_csp_zoom<SPRITE_ALPHA>
 };
 
 extern GXCLIENTDRIVER GX_OpenGL ;

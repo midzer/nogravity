@@ -49,7 +49,6 @@ typedef struct
     uint8_t	ZBuffer;
 	uint8_t	Flip;
 	uint8_t	TexFiltering;
-	uint8_t	TexPOT;
 	uint8_t	VerticalSync;
 	uint8_t    Multisampling;
 	uint8_t	Stereo;

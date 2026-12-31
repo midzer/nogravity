@@ -239,9 +239,6 @@ Task<void> STUB_MainCode(void)
 		NG_ChangeScreenMode(mode);
 	}
 
-	if (g_SGSettings.TexPOT)
-		V3X.Client->Capabilities&=~GXSPEC_NONPOWOF2;
-
 	g_HeapBuffer = (uint8_t*) malloc(g_HeapSize);
 	if (!g_HeapBuffer)
 		co_return;
@@ -622,7 +619,7 @@ static int EnumDisplayMode(char **ModeList)
 		}
 		{
 			int i = 0;
-			while(g_pDisplayMode[i].BitsPerPixel)
+			while(g_pDisplayMode[i].BitsPerPixel && i < 31) // see SGMenu
 			{
 				ModeList[i] = (char*)malloc(32);
 				sprintf(ModeList[i], "%d x %d (%d)",
@@ -642,10 +639,15 @@ static int EnumDisplayMode(char **ModeList)
 
 void NG_CreateDisplayList(void)
 {
+#ifndef __EMSCRIPTEN__
     SGMenu *pMenu = g_pMenuVideo + 0;
     pMenu->max = EnumDisplayMode(pMenu->Val);
     pMenu->Val[pMenu->max] = NULL;
     pMenu->max--;
+#else
+	static char *ModeList[64];
+	EnumDisplayMode(ModeList);
+#endif
 }
 
 void NG_ChangeScreenMode(int mode)

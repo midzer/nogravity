@@ -40,7 +40,7 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "v3x_2.h"
 #include "v3xrend.h"
 #include "sdl_video.h"
-#include "../gl_v3x.h"
+#include "../gl_batch.h"
 
 struct RLXSYSTEM *g_pRLX;
 
@@ -75,8 +75,10 @@ static void CheckVerticalSync(void)
 
 static void RLXAPI Flip(void)
 {
+  Batch_Flush();
   glFinish();
   SDL_GL_SwapWindow(g_pWindow);
+  Batch_Clear(GL_COLOR_BUFFER_BIT); // for the borders
   CheckVerticalSync();
   CheckWindowSize();
 }

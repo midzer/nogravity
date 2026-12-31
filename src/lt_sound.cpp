@@ -30,7 +30,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include <string.h>
 #include "_rlx32.h"
 
-#ifndef __amigaos__
+#if !defined(__amigaos__) && !defined(__EMSCRIPTEN__) // no threads
 #define USE_THREAD
 #define USE_MUTEX
 #endif
@@ -494,7 +494,6 @@ void NG_AudioPlayMusic(void)
 
 void NG_AudioStopMusic(void)
 {
-	int i;
 	if (!(V3XA.State & 1))
 		return;
 
@@ -504,13 +503,15 @@ void NG_AudioStopMusic(void)
 		mutex_lock(&m_Mutex);
 		m_Status = 0;
 #endif
-		for(i=g_SGSettings.VolMusic;i!=0;i--)
+#ifndef __EMSCRIPTEN__ // It would freeze the picture
+		for(int i=g_SGSettings.VolMusic;i!=0;i--)
 		{
 			V3XAStream_SetVolume(g_pWavStream, 0, (float)i/100);
 			V3XAStream_Poll(g_pWavStream);
 			V3XA.Client->Poll(0);
 			timer_snooze((64L*12L)/((g_SGSettings.VolMusic*4)+1));
 		}
+#endif
 
 		V3XAStream_Release(g_pWavStream);
 
@@ -518,7 +519,9 @@ void NG_AudioStopMusic(void)
 		mutex_unlock(&m_Mutex);
 #endif
 
+#ifdef USE_THREAD
 		thread_end(&m_Thread);
+#endif
 #ifdef USE_MUTEX
 		mutex_destroy(&m_Mutex);
 #endif

@@ -51,7 +51,7 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #include "lt_func.h"
 #include "_stub.h"
 
-#ifndef __amigaos__
+#if !defined(__amigaos__) && !defined(__EMSCRIPTEN__) // no threads
 #define USE_MUTEX
 extern SYS_MUTEX m_Mutex;
 #endif

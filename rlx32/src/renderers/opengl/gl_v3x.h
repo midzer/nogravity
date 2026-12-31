@@ -59,6 +59,9 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 #define GL_TEXTURE_RECTANGLE_ARB 0x84F5
 #endif
 
+#elif (defined __EMSCRIPTEN__)
+#include <GLES2/gl2.h>
+
 #elif (defined __LINUX__)
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
@@ -81,16 +84,14 @@ Prepared for public release: 02/24/2004 - Stephane Denis, realtech VR
 
 typedef struct
 {
-    float	u, v;
     GLuint	handle;
-	GLenum  target;
 }GXSPRITEGL;
 
 typedef struct
 {
-	GLint	 handle;
-	rgb24_t *palette;
-	void    *tmpbuf;
+	GLuint	 handle;
+	int      mipmaps, opaque;
+	void    *tmpbuf; // Only of textures that change
 }GL_TexHandle;
 
 __extern_c
@@ -100,11 +101,6 @@ __extern_c
 		void						GL_SetWindowSize(int width, int height, int drawWidth, int drawHeight);
 		extern struct RLXSYSTEM *	g_pRLX;
 
-		extern GLbyte				gl_EXT_paletted_texture,
-									gl_SGIS_generate_mipmap,
-									gl_EXT_texture_rectangle,
-									gl_ARB_texture_non_power_of_two,
-									gl_APPLE_client_storage;
 __end_extern_c
 
 #endif // __V3XGL_HH

@@ -155,14 +155,17 @@ static SGMenu g_pMenuControl[]={
 {NULL}};
 
  SGMenu g_pMenuVideo[]={
+#ifndef __EMSCRIPTEN__ // The browser decides about these
     {g_szGmT[80], &g_SGSettings.DisplayIndex, 0, 5,  {NULL}},
     {"Windowed", &g_SGSettings.Windowed, 0, 1, {g_szGmT[69], g_szGmT[68]}},
 	{"Vertical Sync.", &g_SGSettings.VerticalSync, 0, 1, {g_szGmT[69], g_szGmT[68]}},
 	{"Multisampling", &g_SGSettings.Multisampling, 0, 2, {"OFF","2X","4X"}},
+#endif
     {"Limit FPS", &g_SGSettings.FrameSkip, 0, 2, {"70fps", "35fps", "24fps"}},
 	{"Tex. filtering", &g_SGSettings.TexFiltering, 0, 1, {"Bilinear", "Trilinear"}},
-	{"Tex. rectangle", &g_SGSettings.TexPOT, 0, 1, {g_szGmT[68], g_szGmT[69]}},
+#ifndef __EMSCRIPTEN__
 	{"Tex. compression", &g_SGSettings.TexCompression, 0, 1, {g_szGmT[69], g_szGmT[68]}},
+#endif
     {"3D effects", &g_SGSettings.VisualsFx, 1, 4, {NULL, NULL} },
     {g_szGmT[147], &g_SGSettings.LensFX, 0, 1, {g_szGmT[69], g_szGmT[68]}},
     {g_szGmT[118], NULL, 0, 0, {NULL}},

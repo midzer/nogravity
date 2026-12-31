@@ -37,6 +37,7 @@ if(SOFTWARE_RENDERER)
 	target_sources(nogravity PRIVATE ${RENDERER} rlx32/src/linux/gx_sdl.cpp)
 else()
 	target_sources(nogravity PRIVATE
+		rlx32/src/renderers/opengl/gl_batch.cpp
 		rlx32/src/renderers/opengl/gl_gx.cpp
 		rlx32/src/renderers/opengl/gl_v3x.cpp
 		rlx32/src/renderers/opengl/linux/sdl_gl.cpp)
@@ -49,22 +50,40 @@ target_compile_options(nogravity PRIVATE -fno-strict-aliasing -fwrapv
 	# A Task that nobody waits for never runs, see task.h
 	$<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings -Wno-writable-strings -Werror=unused-result>)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET sdl2 libpng zlib ogg vorbis)
-target_link_libraries(nogravity PRIVATE PkgConfig::DEPS m)
-if(NOT SOFTWARE_RENDERER)
-	pkg_check_modules(GL REQUIRED IMPORTED_TARGET gl)
-	target_link_libraries(nogravity PRIVATE PkgConfig::GL)
-endif()
-
-if(SOUND STREQUAL "openal")
-	pkg_check_modules(OPENAL REQUIRED IMPORTED_TARGET openal)
-	target_link_libraries(nogravity PRIVATE PkgConfig::OPENAL)
+if(EMSCRIPTEN)
+	set(PORTS -sUSE_SDL=2 -sUSE_LIBPNG=1 -sUSE_ZLIB=1 -sUSE_OGG=1 -sUSE_VORBIS=1)
+	target_compile_options(nogravity PRIVATE ${PORTS})
 	target_compile_definitions(nogravity PRIVATE USE_OPENAL)
-elseif(SOUND STREQUAL "sdl_mixer")
-	pkg_check_modules(MIXER REQUIRED IMPORTED_TARGET SDL2_mixer)
-	target_link_libraries(nogravity PRIVATE PkgConfig::MIXER)
-	target_compile_definitions(nogravity PRIVATE USE_SDL_MIXER)
+	target_link_libraries(nogravity PRIVATE ${PORTS} -lopenal -sENVIRONMENT=web
+		-sMIN_WEBGL_VERSION=1 -sMAX_WEBGL_VERSION=1
+		# Phones like it if the memory doesn't have to grow. The game's data is in JavaScript's memory, not in here.
+		-sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576
+		-sFORCE_FILESYSTEM=1 -sEXPORTED_RUNTIME_METHODS=FS_createDataFile,stringToNewUTF8
+		-sEXPORTED_FUNCTIONS=_main,_malloc,_free)
+	if(CMAKE_BUILD_TYPE STREQUAL "Release")
+		target_compile_options(nogravity PRIVATE -O3 -flto)
+		target_link_options(nogravity PRIVATE -O3 -flto --closure=1)
+	else()
+		target_link_options(nogravity PRIVATE -sASSERTIONS=2 -g)
+	endif()
+else()
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET sdl2 libpng zlib ogg vorbis)
+	target_link_libraries(nogravity PRIVATE PkgConfig::DEPS m)
+	if(NOT SOFTWARE_RENDERER)
+		pkg_check_modules(GL REQUIRED IMPORTED_TARGET gl)
+		target_link_libraries(nogravity PRIVATE PkgConfig::GL)
+	endif()
+	
+	if(SOUND STREQUAL "openal")
+		pkg_check_modules(OPENAL REQUIRED IMPORTED_TARGET openal)
+		target_link_libraries(nogravity PRIVATE PkgConfig::OPENAL)
+		target_compile_definitions(nogravity PRIVATE USE_OPENAL)
+	elseif(SOUND STREQUAL "sdl_mixer")
+		pkg_check_modules(MIXER REQUIRED IMPORTED_TARGET SDL2_mixer)
+		target_link_libraries(nogravity PRIVATE PkgConfig::MIXER)
+		target_compile_definitions(nogravity PRIVATE USE_SDL_MIXER)
+	endif()
 endif()
 
 if(SANITIZE)
