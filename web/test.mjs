@@ -454,8 +454,21 @@ async function phone(server, name, mobile) {
 		await page.touch('touchEnd');
 		await sleep(200);
 	};
+	// Put a finger on the stick and move it, from -1 to 1
+	const stickAt = async (x, y) => {
+		const { x: left, y: top, size } = await page.eval(`(() => { const r = document.getElementById('stick').getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2, size: r.width }; })()`);
+		return { x: left + x * size * 0.34, y: top + y * size * 0.34 };
+	};
+	const tilt = async (x, y, ms = 100) => {
+		await page.touch('touchStart', await stickAt(0, 0));
+		await page.touch('touchMove', await stickAt(x, y));
+		await sleep(ms);
+		await page.touch('touchEnd');
+		await sleep(200);
+	};
 	await page.screenshot('start');
-	check('touch help', (await page.eval(`document.getElementById('start').innerText`)).includes('drag a finger'));
+	check('touch help', (await page.eval(`document.getElementById('start').innerText`)).includes('stick on the left'));
 	await page.tapAt(await page.center('play'));
 	await page.toMenu(() => press('fire'));
 
@@ -470,13 +483,13 @@ async function phone(server, name, mobile) {
 	await page.eval(`document.querySelector('#name button').click()`);
 	await page.menu(PILOTS + 1, 'pilots');
 	check('pilot is saved', (await saved(page, 'pts')).includes('Hedy'));
-	await press('down');
-	await press('up');
+	await tilt(0, 1);
+	await tilt(0, -1);
 	await press('fire');					// the pilot
 	await page.menu(EPISODES);
 	await press('fire');					// Training
 	await page.menu(MAP);
-	await press('up');						// another ship
+	await tilt(0, -1);						// another ship
 	await page.screenshot('map');
 	await press('fire');
 	await sleep(1500);
@@ -487,20 +500,38 @@ async function phone(server, name, mobile) {
 	await page.screenshot('mission');
 
 	const held = () => page.eval(`[...document.querySelectorAll('.held')].map((key) => key.id).sort().join()`);
-	const [corner, left, fire] = await Promise.all(['upleft', 'left', 'fire'].map((id) => page.center(id)));
-	await page.touch('touchStart', { ...left, id: 1 });
+	// What the page tells the game
+	await page.eval(`{ const steer = Module._Web_Steer; Module._Web_Steer = (x, y) => { window.steered = [x, y]; steer(x, y); }; }`);
+	const moved = () => sleep(100);			// the browser delivers moves with the next frame
+	const steered = async () => (await page.eval('window.steered')).map((value) => Math.round(value * 100) / 100).join();
+	const [middle, half, full, outside, fire] = await Promise.all([stickAt(0, 0), stickAt(-0.5, 0), stickAt(-1, 0),
+		stickAt(-0.9, -3), page.center('fire')]);
+	await page.touch('touchStart', { ...middle, id: 1 });
+	check('nothing in the middle', (await steered()) === '0,0');
+	await page.touch('touchMove', { ...half, id: 1 });
+	await moved();
+	const slow = Number((await steered()).split(',')[0]);
+	check(`half way is slow: ${slow}`, slow < -0.2 && slow > -0.4);
 	await sleep(700);
-	check('left is held', (await held()) === 'left');
-	await page.touch('touchMove', { ...corner, id: 1 });
-	check('sliding to a corner holds two keys', (await held()) === 'left,up');
-	await page.touch('touchStart', { ...corner, id: 1 }, { ...fire, id: 2 });
+	await page.screenshot('slow');
+	await page.touch('touchMove', { ...full, id: 1 });
+	await moved();
+	const [fast, level] = (await steered()).split(',').map(Number);
+	check(`all the way is full speed: ${fast}, ${level}`, fast < -0.95 && Math.abs(level) < 0.05);
+	await page.touch('touchStart', { ...full, id: 1 }, { ...fire, id: 2 });
 	await sleep(700);
-	check('two fingers', (await held()) === 'fire,left,up');
-	await page.screenshot('keys');
+	check('two fingers', (await held()) === 'fire,stick');
+	await page.screenshot('stick');
+	await page.touch('touchMove', { ...outside, id: 1 }, { ...fire, id: 2 });
+	await moved();
+	const [x, y] = await page.eval('window.steered');
+	check(`the finger can leave the stick: ${x}, ${y}`, y < -0.9 && Math.abs(Math.hypot(x, y) - 1) < 0.01);
 	await page.touch('touchEnd');
 	await sleep(100);
-	check('all keys are released', (await held()) === '');
+	check('all is released', (await held()) === '' && (await steered()) === '0,0');
 
+	// Fingers on the picture do nothing
+	await page.eval('window.steered = null');
 	const from = await page.point(250, 200);
 	await page.touch('touchStart', from);
 	for (let i = 1; i <= 12; i++) {
@@ -508,7 +539,7 @@ async function phone(server, name, mobile) {
 		await sleep(30);
 	}
 	await page.touch('touchEnd');
-	await page.screenshot('dragged');
+	check('dragging over the picture does not steer', await page.eval('window.steered === null'));
 	for (const id of ['weapon', 'turbo', 'lock', 'thrust', 'nav'])
 		await press(id);
 	await sleep(300);

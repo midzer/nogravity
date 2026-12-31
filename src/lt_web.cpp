@@ -70,7 +70,7 @@ static int g_nLayout = -1;
 static int g_bTouch;
 static unsigned g_nButtons;
 static int g_nPressedKey[TOUCH_MAX]; // The layout can change while a button is held
-static float g_fDragX, g_fDragY;
+static float g_fStickX, g_fStickY;
 static char g_szText[64];
 static int g_bText;
 
@@ -81,7 +81,6 @@ static int KeyForButton(int button, char *character)
 	{
 		switch(button)
 		{
-			// The arrows steer, see WebReadSteering()
 			case TOUCH_FIRE:   return LK_FIRE;
 			case TOUCH_WEAPON: return LK_NEXTWEAPON;
 			case TOUCH_THRUST: return LK_THROTTLE;
@@ -122,7 +121,6 @@ void WebSetLayout(int layout)
 	if (g_nLayout == layout)
 		return;
 	g_nLayout = layout;
-	g_fDragX = g_fDragY = 0.f;
 	EM_ASM({ Module["page"]["setLayout"]($0); }, layout);
 }
 
@@ -131,13 +129,10 @@ int WebIsTouch(void)
 	return g_bTouch;
 }
 
-void WebReadSteering(int *x, int *y, float *dragX, float *dragY)
+void WebReadStick(float *x, float *y)
 {
-	*x = (int)((g_nButtons>>TOUCH_RIGHT)&1) - (int)((g_nButtons>>TOUCH_LEFT)&1);
-	*y = (int)((g_nButtons>>TOUCH_DOWN)&1) - (int)((g_nButtons>>TOUCH_UP)&1);
-	*dragX = g_fDragX * 640.f;
-	*dragY = g_fDragY * 480.f;
-	g_fDragX = g_fDragY = 0.f;
+	*x = g_fStickX;
+	*y = g_fStickY;
 }
 
 void WebAskText(const char *text, int maxLength)
@@ -205,11 +200,10 @@ EMSCRIPTEN_KEEPALIVE void Web_Touch(unsigned buttons)
 	g_nButtons = buttons;
 }
 
-// In parts of the picture's size
-EMSCRIPTEN_KEEPALIVE void Web_Drag(float x, float y)
+EMSCRIPTEN_KEEPALIVE void Web_Steer(float x, float y)
 {
-	g_fDragX += x;
-	g_fDragY += y;
+	g_fStickX = x;
+	g_fStickY = y;
 }
 
 EMSCRIPTEN_KEEPALIVE void Web_SetTouch(int touch)

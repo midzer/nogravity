@@ -982,28 +982,26 @@ static void RollControl(V3XSCALAR ra)
 }
 
 #ifdef __EMSCRIPTEN__
-// Like the keyboard, plus dragging a finger over the picture. Whatever the settings say.
+// Like the keyboard, but the stick can also turn the ship slowly. Whatever the settings say.
 static void NG_ReadTouch(int *dx, int *dy, int *InMax)
 {
-	static float lX, lY;
-	float speed = (float)(1+g_SGSettings.MouseSensitivity+8);
-	float dragX, dragY;
-	int x, y;
+	static float lX, lY, restX, restY;
+	float ra = g_cTimer.fCounter*(float)(1+g_SGSettings.MouseSensitivity+8);
+	float x, y;
 
-	WebReadSteering(&x, &y, &dragX, &dragY);
-	if (x)
-		*dx = x;
-	if (y)
-		*dy = y;
+	WebReadStick(&x, &y);
+	*dx = (x>0.f) - (x<0.f);
+	*dy = (y>0.f) - (y<0.f);
+	lX = lX * 0.8f + x * ra * 0.2f;
+	lY = lY * 0.8f + y * ra * 0.2f;
 
-	// A distance, so other than the arrows it doesn't depend on the time
-	dragX = min(max(dragX/10.f, -2.f), 2.f);
-	dragY = min(max(dragY/10.f, -2.f), 2.f);
-	lX = lX * 0.8f + (x*g_cTimer.fCounter + dragX) * speed * 0.2f;
-	lY = lY * 0.8f + (y*g_cTimer.fCounter + dragY) * speed * 0.2f;
-
-	g_pPlayer->Mv.x = -lX;
-	g_pPlayer->Mv.y = lY;
+	// The ship turns by whole units, so keep the rest for the next frame, or small moves would be lost
+	restX += lX;
+	restY += lY;
+	g_pPlayer->Mv.x = -truncf(restX);
+	g_pPlayer->Mv.y = truncf(restY);
+	restX -= truncf(restX);
+	restY -= truncf(restY);
 	*InMax = (int)(16.f*g_cTimer.fCounter);
 }
 #endif

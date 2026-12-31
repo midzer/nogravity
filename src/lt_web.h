@@ -41,9 +41,8 @@ void WebSetLayout(int layout);
 // Is the player using a touch screen now?
 int WebIsTouch(void);
 
-// How to steer: -1, 0, 1 for the arrows, and how far a finger was dragged since
-// the last call, in pixels of the 640x480 picture.
-void WebReadSteering(int *x, int *y, float *dragX, float *dragY);
+// Position of the stick on the screen, from -1 (left, up) to 1
+void WebReadStick(float *x, float *y);
 
 // Ask for a text with the phone's keyboard. WebGetText() returns 1 when it's there.
 void WebAskText(const char *text, int maxLength);

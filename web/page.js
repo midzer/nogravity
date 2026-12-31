@@ -316,7 +316,7 @@ async function start() {
 	script.onload = () => {
 		Touch.init({
 			buttons: (bits) => running && Module._Web_Touch(bits),
-			drag: (x, y) => running && Module._Web_Drag(x, y),
+			steer: (x, y) => running && Module._Web_Steer(x, y),
 			device: (touch) => running && Module._Web_SetTouch(touch),
 		});
 	};

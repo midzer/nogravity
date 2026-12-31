@@ -178,20 +178,26 @@ SPDX-License-Identifier: GPL-3.0-or-later
 		background: #50b0f0c0;
 	}
 
-	#arrows {
-		grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
+	#stick {
+		width: calc(var(--key) * 2.7);
+		height: calc(var(--key) * 2.7);
+		container-type: size;
+		place-items: center;
+		border: 1px solid #50b0f0a0;
+		border-radius: 50%;
+		background: radial-gradient(#00306020, #00306070);
 	}
-	#arrows .key { font-size: 22px; }
-	#up { grid-area: 1 / 2; }
-	#left { grid-area: 2 / 1; }
-	#right { grid-area: 2 / 3; }
-	#down { grid-area: 3 / 2; }
-	/* Invisible corners: two directions at once. */
-	#upleft { grid-area: 1 / 1; }
-	#upright { grid-area: 1 / 3; }
-	#downleft { grid-area: 3 / 1; }
-	#downright { grid-area: 3 / 3; }
-	.corner { opacity: 0; }
+	#knob {
+		width: 42%;
+		height: 42%;
+		border: 1px solid #50b0f0;
+		border-radius: 50%;
+		background: #205080a0;
+		pointer-events: none;
+	}
+	#stick.held #knob {
+		background: #50b0f0c0;
+	}
 
 	#actions {
 		grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
@@ -276,16 +282,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 	</div>
 
 	<div id="touch">
-		<div id="arrows" class="group left">
-			<div id="upleft" class="key corner"></div>
-			<div id="up" class="key">▲</div>
-			<div id="upright" class="key corner"></div>
-			<div id="left" class="key">◀</div>
-			<div id="right" class="key">▶</div>
-			<div id="downleft" class="key corner"></div>
-			<div id="down" class="key">▼</div>
-			<div id="downright" class="key corner"></div>
-		</div>
+		<div id="stick" class="group left"><div id="knob"></div></div>
 		<div id="actions" class="group right">
 			<div id="weapon" class="key"><span class="mission">WEAPON</span><span class="menu">BACK</span></div>
 			<div id="lock" class="key mission">LOCK</div>
@@ -320,7 +317,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 					You can change the keys in the options. Gamepads work, too.
 				</span>
 				<span class="fingers">
-					Steer: arrows, or drag a finger over the picture<br>
+					Steer: stick on the left, the further the faster<br>
 					THRUST speeds up · LOCK aims at an enemy<br>
 					NAV goes to the next NAV point when a sector is done
 				</span><br><br>
