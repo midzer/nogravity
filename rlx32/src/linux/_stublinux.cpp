@@ -25,16 +25,17 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 #include <stdlib.h>
-#include <SDL/SDL.h>
+#include <SDL2/SDL.h>
 
 #include "_rlx32.h"
 #include "_rlx.h"
 #include "_stub.h"
 
+extern "C" int g_bSDLQuit; // syskeyb.c
+
 int STUB_TaskControl(void)
 {
-  // TODO: Support application events - this probably needs to be done in the keyboard handler.
-  return FALSE;
+  return g_bSDLQuit;
 }
 
 int main(int argc, char *argv[])

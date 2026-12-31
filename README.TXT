@@ -33,27 +33,18 @@ Download the No Gravity (Combo Bin+Data - Mac/Linux only) package for MacOS X v1
 For MacOS X 10.3 users: Be sure to have OpenAL installed (See at the bottom of the page to get it) and MacOS 10.3.9 installed. 
 
 
-For Linux users, Download the No Gravity (Combo Bin+Data - Mac/Linux only) for Linux i386 package and run the autopackage, or if you are an experienced user, recompiles the CVS version as follows :
+For Linux users, install CMake and the development packages of SDL2, libpng, zlib, ogg, vorbis and OpenAL, then build with:
+
+cmake -S . -B build
+cmake --build build
+
+Useful options: -DSOUND=sdl_mixer or -DSOUND=none, -DSOFTWARE_RENDERER=ON.
+
+Download the No Gravity (Game Data only) for All (choose this option for Game Data), unzip the package,
+copy NOGRAVITY.RMX into the folder that you start the game from, and run build/nogravity.
 
 
-Get the source from CVS. 
-cvs -d:pserver:anonymous@cvs.sourceforge.net:/cvsroot/nogravity login
-cvs -z3 -d:pserver:anonymous@cvs.sourceforge.net:/cvsroot/nogravity co -P nogravity
-
-"Bootstrap" the build environment. 
-cd nogravity/src/Linux
-./bootstrap
-
-Configure the build (enabling SDL_mixer for sound). 
-./configure --enable-sound=sdl_mixer (add --disable-opengl for forcing software rendering)
-
-Build the binary. 
-make
-
-
-Download the No Gravity (Game Data only) for All (choose this option for Game Data), unzip the package. 
-
-If this all succeeds, now just copy NOGRAVITY.RMX into the src/Linux directory and run ./nogravity.
+For the web version, see web/build.sh.
 
 
 For Windows users, you need to do the following steps : 
@@ -83,7 +74,7 @@ http://sourceforge.net/projects/nogravity
   OGG / Vorbis
   zLib
   LibPNG
-  SDL
+  SDL2
   OpenAL
   OpenGL
 

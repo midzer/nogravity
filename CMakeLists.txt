@@ -1,0 +1,72 @@
+# No Gravity, for Linux and for the web (see web/build.sh)
+cmake_minimum_required(VERSION 3.16)
+project(nogravity C CXX)
+
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release CACHE STRING "Release, Debug or RelWithDebInfo" FORCE)
+endif()
+
+option(SOFTWARE_RENDERER "Render with the CPU instead of OpenGL (native only)" OFF)
+option(SANITIZE "Build with the address and undefined behaviour sanitizers (native only)" OFF)
+set(SOUND "openal" CACHE STRING "openal, sdl_mixer or none")
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_EXTENSIONS ON)
+
+file(GLOB ENGINE rlx32/src/*.c)
+file(GLOB GAME src/*.c src/*.cpp)
+
+add_executable(nogravity ${ENGINE} ${GAME}
+	rlx32/src/_stub.cpp
+	rlx32/src/linux/_stublinux.cpp
+	rlx32/src/linux/sdl_video.c
+	rlx32/src/linux/snd.c
+	rlx32/src/linux/sysdbg.c
+	rlx32/src/linux/sysjoy.c
+	rlx32/src/linux/syskeyb.c
+	rlx32/src/linux/sysmouse.c
+	rlx32/src/linux/sysnet.c
+	rlx32/src/linux/sysreg.c
+	rlx32/src/linux/systime.c
+	rlx32/src/linux/systool2.c
+	src/Linux/preferences.c)
+
+if(SOFTWARE_RENDERER)
+	file(GLOB RENDERER rlx32/src/renderers/v3x_ref/*.c rlx32/src/renderers/gfx_ref/*.c)
+	target_sources(nogravity PRIVATE ${RENDERER} rlx32/src/linux/gx_sdl.cpp)
+else()
+	target_sources(nogravity PRIVATE
+		rlx32/src/renderers/opengl/gl_gx.cpp
+		rlx32/src/renderers/opengl/gl_v3x.cpp
+		rlx32/src/renderers/opengl/linux/sdl_gl.cpp)
+endif()
+
+target_include_directories(nogravity PRIVATE src rlx32/include rlx32/src rlx32/src/linux rlx32/src/renderers/opengl)
+target_compile_definitions(nogravity PRIVATE __LINUX__ $<$<CONFIG:Debug>:_DEBUG>)
+# The code relies on wrapping integers and on type punning.
+target_compile_options(nogravity PRIVATE -fno-strict-aliasing -fwrapv
+	$<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings -Wno-writable-strings>)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET sdl2 libpng zlib ogg vorbis)
+target_link_libraries(nogravity PRIVATE PkgConfig::DEPS m)
+if(NOT SOFTWARE_RENDERER)
+	pkg_check_modules(GL REQUIRED IMPORTED_TARGET gl)
+	target_link_libraries(nogravity PRIVATE PkgConfig::GL)
+endif()
+
+if(SOUND STREQUAL "openal")
+	pkg_check_modules(OPENAL REQUIRED IMPORTED_TARGET openal)
+	target_link_libraries(nogravity PRIVATE PkgConfig::OPENAL)
+	target_compile_definitions(nogravity PRIVATE USE_OPENAL)
+elseif(SOUND STREQUAL "sdl_mixer")
+	pkg_check_modules(MIXER REQUIRED IMPORTED_TARGET SDL2_mixer)
+	target_link_libraries(nogravity PRIVATE PkgConfig::MIXER)
+	target_compile_definitions(nogravity PRIVATE USE_SDL_MIXER)
+endif()
+
+if(SANITIZE)
+	target_compile_options(nogravity PRIVATE -fsanitize=address,undefined -fsanitize-recover=address -fno-omit-frame-pointer)
+	target_link_options(nogravity PRIVATE -fsanitize=address,undefined -fsanitize-recover=address)
+endif()

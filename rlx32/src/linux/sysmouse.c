@@ -25,11 +25,13 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 
-#include <SDL/SDL.h>
+#include <SDL2/SDL.h>
 
 #include "_rlx32.h"
 #include "_rlx.h"
 #include "sysctrl.h"
+
+extern int g_nSDLWheel; // syskeyb.c
 
 static int MouseOpen(void *hnd)
 {
@@ -38,9 +40,6 @@ static int MouseOpen(void *hnd)
   sMOU->numControllers = 1;
   sMOU->numButtons = 3;
   sMOU->numAxes = 3;
-
-  // Ensure that joystick events are processed automatically by SDL.
-  SDL_JoystickEventState(SDL_ENABLE);
 
   return TRUE;
 }
@@ -65,12 +64,12 @@ static void MouseHide()
 static void MouseSetPosition(uint32_t x, uint32_t y)
 {
   // Just call through into SDL.
-  SDL_WarpMouse((Uint16)x, (Uint16)y);
+  SDL_WarpMouseInWindow(NULL, (int)x, (int)y);
 }
 
 static unsigned long MouseUpdate(void *dev)
 {
-  Uint8 buttons;
+  Uint32 buttons;
 
   // Copy the current button state to be the old button state.
   memcpy(sMOU->steButtons, sMOU->rgbButtons, sMOU->numButtons);
@@ -83,9 +82,9 @@ static unsigned long MouseUpdate(void *dev)
   sMOU->rgbButtons[1] = (uint8_t)((buttons & SDL_BUTTON(SDL_BUTTON_MIDDLE)) ? 1 : 0);
   sMOU->rgbButtons[2] = (uint8_t)((buttons & SDL_BUTTON(SDL_BUTTON_RIGHT)) ? 1 : 0);
 
-  // SDL treats the Z axis (mouse wheel) as buttons, rather than an axis.
-  sMOU->lZ = ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELUP)) ? 1 : 0) -
-             ((buttons & SDL_BUTTON(SDL_BUTTON_WHEELDOWN)) ? 1 : 0);
+  // What the wheel did since the last time
+  sMOU->lZ = g_nSDLWheel;
+  g_nSDLWheel = 0;
 
   // Get the absolute mouse position.
   (void)SDL_GetMouseState(&sMOU->x, &sMOU->y);

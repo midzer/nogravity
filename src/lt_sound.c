@@ -384,7 +384,7 @@ static void V3XSND_GetPosition(float *pan, float *volume, V3XVECTOR *v, V3XSCALA
     V3XVECTOR VV;
     V3XVector_Dif(&VV, v, &V3X.Camera.M.v.Pos);
     n  = V3XVector_Normalize(&VV, &VV);
-    // pan : -1 … +1
+    // pan : -1 Ã  +1
     *pan = V3XVector_DotProduct(&VV, &V3X.Camera.M.v.I);
     // volume : 0 - 1;
     *volume = n<cueDistance ? 1 : DIVF32( cueDistance, n );

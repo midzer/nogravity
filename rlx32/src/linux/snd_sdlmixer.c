@@ -25,8 +25,8 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 
-#include <SDL/SDL.h>
-#include <SDL/SDL_mixer.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_mixer.h>
 
 #include "_rlx32.h"
 #include "_rlx.h"
@@ -76,7 +76,6 @@ static int Enum(void)
 
 static int Detect(void)
 {
-  SDL_AudioDriverName(V3XA.Client->s_DrvName, 64);
   return 0;
 }
 
@@ -84,7 +83,10 @@ static int Initialize(void *hnd)
 {
   // TODO: Check for failures (generally, not just in this file).
   SDL_InitSubSystem(SDL_INIT_AUDIO);
-  Mix_OpenAudio(44100, AUDIO_S16, 2, 1024);
+  if (Mix_OpenAudio(44100, AUDIO_S16, 2, 1024) != 0)
+  {
+    return -1;
+  }
   Mix_ChannelFinished(ChannelFinished);
   return 0;
 }

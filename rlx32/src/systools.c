@@ -214,7 +214,7 @@ char **array_loadtext(SYS_FILEHANDLE in, int maxy, int maxx)
             if (len>0)
             {
                 char *v = tex + len - 1;
-                while ((0x0<v[0])&&(v[0]<0x20))
+                while ((v>=tex)&&(0x0<v[0])&&(v[0]<0x20))
 					*v--=0;
             }
             if (tex[0]=='@')
@@ -403,7 +403,7 @@ static void *MM_heap_realloc(void *block, size_t size)
 	if ( MM_heap.active )
 	{
 		v = MM_heap_reserve(size);
-		sysMemCpy(v, block, size);
+		memmove(v, block, size); // the new block may overlap the old one
 	}
 	else
 		v = (uint8_t*)MM_std.realloc(block, size);

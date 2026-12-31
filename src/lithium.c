@@ -223,11 +223,10 @@ void STUB_MainCode(void)
 	V3XPlugIn_Add(1, V3XPlug_CollisionMove);
 
     // Game Data
-#if defined __BEOS__ || defined _DEBUG
-	RLX.Video.Config|=RLXVIDEO_Windowed;
-#else
-	RLX.Video.Config&=~RLXVIDEO_Windowed;
-#endif
+	if (g_SGSettings.Windowed)
+		RLX.Video.Config|=RLXVIDEO_Windowed;
+	else
+		RLX.Video.Config&=~RLXVIDEO_Windowed;
 
 #ifdef _DEBUG
     SYS_Debug("Create display mode list ...\n");
@@ -642,8 +641,16 @@ void NG_ChangeScreenMode(int mode)
 	static int n3DSystem;
 	int is3D = !!(GX.View.Flags&GX_CAPS_3DSYSTEM);
 
-	if (RLX.Video.Config&RLXVIDEO_Windowed)
-		mode = -1;
+	static int nWindowed = -1;
+	if (nWindowed != g_SGSettings.Windowed)
+	{
+		nWindowed = g_SGSettings.Windowed;
+		if (nWindowed)
+			RLX.Video.Config|=RLXVIDEO_Windowed;
+		else
+			RLX.Video.Config&=~RLXVIDEO_Windowed;
+		nCurrentMode = -2;
+	}
 
     if (g_SGSettings.Multisampling)
     {

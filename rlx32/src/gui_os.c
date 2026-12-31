@@ -330,7 +330,9 @@ int RW_InputText(RW_Interface *pInt, char *t, int numChar, PFRWCALLBACK pfCallba
 				{
 					if(strlen(text) < (size_t)(numChar-2))
 					{
-						strncat(text, " ", 1);
+						size_t len = strlen(text);
+						text[len] = ' ';
+						text[len+1] = '\0';
 						m_nNumSpaces++;
 					}
 				}

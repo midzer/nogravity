@@ -241,7 +241,7 @@ void NG_WeaponUpdate(void)
                 V3XSCALAR sp = g_cTimer.fCounter * 2.f;
                 W->OVI->state|=V3XSTATE_MATRIXUPDATE;
                 OVI = W->OVI->collisionList;
-                // MisMsile Correction ou tir corrig‚
+                // MisMsile Correction ou tir corrigÃ©
                 if (W->TargetLock)
                 {
                     if ((W->TargetLock->state&V3XSTATE_HIDDEN)&&(W->Camera))

@@ -313,7 +313,7 @@ void NG_NetDisplay(int force)
     if ((temps - tim2 > 1000) || (force))
     {
         tim2 = temps;
-        SGNet_CreateSessionList(); // View delock‚ avant par securit‚...
+        SGNet_CreateSessionList(); // View delockÃ© avant par securitÃ©...
         SGNet_PlayerList();
     }
 }
@@ -581,7 +581,7 @@ uint32_t NG_NetDispatchPlayer(unsigned playerId, uint8_t *buffer)
         {
             pInf->J.pInf.AfterDeath = 4;
             pInf->J.pInf.Shield = 0;
-            // Cach‚ le g_pPlayer,
+            // CachÃ© le g_pPlayer,
             g_SGSettings.ComNumber = COM_Chat;
             g_SGSettings.ComTime = MAX_COM_DELAY;
             g_SGSettings.ComPlayer = 1+playerId;

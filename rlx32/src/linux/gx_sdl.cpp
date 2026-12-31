@@ -39,7 +39,7 @@ Linux/SDL Port: 2005 - Matt Williams
 #include "gx_rgb.h"
 #include "gx_csp.h"
 #include "gx_init.h"
-#include "SDL/SDL.h"
+#include "sdl_video.h"
 
 #define GET_GX() g_pRLX->pGX
 
@@ -49,8 +49,6 @@ void V3XRef_HardwareRegister(int bpp);
 extern struct RLXSYSTEM *	g_pRLX;
 
 static SDL_Surface *g_pSurface = NULL;
-static GXDISPLAYMODEINFO *g_pDisplays = NULL;
-static int g_Mode = -1;
 
 __end_extern_c
 
@@ -63,7 +61,13 @@ __end_extern_c
 */
 static void CALLING_C Flip(void)
 {
-  SDL_Flip(g_pSurface);
+  // The desktop has its own size and pixel format.
+  SDL_Surface *pWindow = SDL_GetWindowSurface(g_pWindow);
+  if (pWindow != NULL)
+  {
+    SDL_BlitScaled(g_pSurface, NULL, pWindow, NULL);
+    SDL_UpdateWindowSurface(g_pWindow);
+  }
 }
 
 /*------------------------------------------------------------------------
@@ -106,157 +110,9 @@ static void Unlock(void)
   SDL_UnlockSurface(g_pSurface);
 }
 
-static GXDISPLAYMODEINFO RLXAPI *EnumDisplayList(int bpp)
-{
-  static const SDL_Rect hardcoded_mode_640_by_480 = {0, 0, 640, 480};
-  static const SDL_Rect hardcoded_mode_800_by_600 = {0, 0, 800, 600};
-  static const SDL_Rect *hardcoded_modes[] =
-  {
-    &hardcoded_mode_640_by_480,
-    &hardcoded_mode_800_by_600,
-    NULL
-  };
-  const SDL_VideoInfo *vid_info;
-  SDL_PixelFormat fmts[3];
-  int num_fmts;
-  int fmt_idx;
-  SDL_Rect **modes;
-  int mode_idx;
-  GXDISPLAYMODEINFO *displays;
-  int display_idx = 0;
-
-  if (g_pDisplays == NULL)
-  {
-    memset(&fmts, 0, sizeof(SDL_PixelFormat));
-
-    // If we're operating in windowed mode, only allow the current pixel format.
-    if (g_pRLX->Video.Config & RLXVIDEO_Windowed)
-    {
-      num_fmts = 1;
-      vid_info = SDL_GetVideoInfo();
-      memcpy(&fmts[0], vid_info->vfmt, sizeof(SDL_PixelFormat));
-    }
-    // Alternatively, in full-screen mode, allow any pixel format.
-    else
-    {
-      num_fmts = 3;
-      fmts[0].BitsPerPixel = 16;
-      fmts[0].BytesPerPixel = 2;
-      fmts[1].BitsPerPixel = 24;
-      fmts[1].BytesPerPixel = 3;
-      fmts[2].BitsPerPixel = 32;
-      fmts[2].BytesPerPixel = 4;
-    }
-
-    for (fmt_idx = 0; fmt_idx < num_fmts; fmt_idx ++)
-    {
-      modes = SDL_ListModes(&fmts[fmt_idx], SDL_DOUBLEBUF | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN));
-
-      if (modes == (SDL_Rect **)-1)
-      {
-		modes = (SDL_Rect **)hardcoded_modes;
-      }
-
-      if (modes != NULL)
-      {
-        for (mode_idx = 0; modes[mode_idx] != NULL ; mode_idx ++)
-        {
-          display_idx ++;
-        }
-      }
-    }
-
-    g_pDisplays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
-
-    display_idx = 0;
-
-    for (fmt_idx = 0; fmt_idx < num_fmts; fmt_idx ++)
-    {
-      modes = SDL_ListModes(&fmts[fmt_idx], SDL_DOUBLEBUF | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN));
-
-      if (modes == (SDL_Rect **)-1)
-      {
-	modes = (SDL_Rect **)hardcoded_modes;
-      }
-
-      if (modes != NULL)
-      {
-        for (mode_idx = 0; modes[mode_idx] != NULL ; mode_idx ++)
-        {
-          g_pDisplays[display_idx].lWidth = modes[mode_idx]->w;
-          g_pDisplays[display_idx].lHeight = modes[mode_idx]->h;
-          g_pDisplays[display_idx].BitsPerPixel = fmts[fmt_idx].BitsPerPixel;
-          g_pDisplays[display_idx].mode = display_idx;
-          display_idx ++;
-        }
-      }
-    }
-
-    g_pDisplays[display_idx].lWidth = 0;
-    g_pDisplays[display_idx].lHeight = 0;
-    g_pDisplays[display_idx].BitsPerPixel = 0;
-    g_pDisplays[display_idx].mode = 0;
-  }
-
-  for (display_idx = 0; g_pDisplays[display_idx].BitsPerPixel != 0; display_idx ++)
-  {
-    // Do nothing.
-  }
-
-  displays = (GXDISPLAYMODEINFO *)g_pRLX->mm_heap->malloc((display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
-
-  memcpy(displays, g_pDisplays, (display_idx + 1) * sizeof(GXDISPLAYMODEINFO));
-
-  return displays;
-}
-
 static void RLXAPI GetDisplayInfo(GXDISPLAYMODEHANDLE mode)
 {
-  SYS_ASSERT(g_pDisplays != NULL);
-
-  // If we've been given a negative (invalid) mode and we have a valid mode...
-  if ((mode < 0) &&
-      (g_pDisplays[0].BitsPerPixel != 0))
-  {
-    // Use it.
-    mode = 0;
-  }
-
-  g_pRLX->pfSetViewPort(&g_pRLX->pGX->View, g_pDisplays[mode].lWidth, g_pDisplays[mode].lHeight, g_pDisplays[mode].BitsPerPixel);
-  if (g_pDisplays[mode].BitsPerPixel == 16)
-  {
-    g_pRLX->pGX->View.ColorMask.RedMaskSize = 5;
-    g_pRLX->pGX->View.ColorMask.GreenMaskSize = 6;
-    g_pRLX->pGX->View.ColorMask.BlueMaskSize = 5;
-    g_pRLX->pGX->View.ColorMask.RsvdMaskSize = 0;
-    g_pRLX->pGX->View.ColorMask.RedFieldPosition = 0;
-    g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 5;
-    g_pRLX->pGX->View.ColorMask.BlueFieldPosition = 11;
-    g_pRLX->pGX->View.ColorMask.RsvdFieldPosition = 16;
-  }
-  else if (g_pDisplays[mode].BitsPerPixel == 24)
-  {
-    g_pRLX->pGX->View.ColorMask.RedMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.GreenMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.BlueMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.RsvdMaskSize = 0;
-    g_pRLX->pGX->View.ColorMask.RedFieldPosition = 0;
-    g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 8;
-    g_pRLX->pGX->View.ColorMask.BlueFieldPosition = 16;
-    g_pRLX->pGX->View.ColorMask.RsvdFieldPosition = 24;
-  }
-  else if (g_pDisplays[mode].BitsPerPixel == 32)
-  {
-    g_pRLX->pGX->View.ColorMask.RedMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.GreenMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.BlueMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.RsvdMaskSize = 8;
-    g_pRLX->pGX->View.ColorMask.RedFieldPosition = 0;
-    g_pRLX->pGX->View.ColorMask.GreenFieldPosition = 8;
-    g_pRLX->pGX->View.ColorMask.BlueFieldPosition = 16;
-    g_pRLX->pGX->View.ColorMask.RsvdFieldPosition = 24;
-  }
-
+  SDLVideo_SetupView(mode);
 #ifdef __BIG_ENDIAN__
   int a = g_pRLX->pGX->View.ColorMask.BlueFieldPosition;
   g_pRLX->pGX->View.ColorMask.BlueFieldPosition =  g_pRLX->pGX->View.ColorMask.RedFieldPosition;
@@ -266,99 +122,23 @@ static void RLXAPI GetDisplayInfo(GXDISPLAYMODEHANDLE mode)
   SetPrimitive();
 }
 
-static int RLXAPI SetDisplayMode(GXDISPLAYMODEHANDLE mode)
-{
-  // If we've been given a negative (invalid) mode and we have a valid mode...
-  if ((mode < 0) &&
-      (g_pDisplays[0].BitsPerPixel != 0))
-  {
-    // Use it.
-    mode = 0;
-  }
-
-  g_Mode = mode;
-  return 0;
-}
-
-static GXDISPLAYMODEHANDLE RLXAPI SearchDisplayMode(int lx, int ly, int bpp)
-{
-  GXDISPLAYMODEHANDLE mode;
-  SYS_ASSERT(g_pDisplays != NULL);
-
-  // Search through the displays, looking for one that matches the criteria.
-  for (mode = 0; g_pDisplays[mode].BitsPerPixel != 0; mode ++)
-  {
-    if ((g_pDisplays[mode].lWidth == lx) &&
-        (g_pDisplays[mode].lHeight == ly) &&
-	(g_pDisplays[mode].BitsPerPixel == bpp))
-    {
-      break;
-    }
-  }
-
-  // If the mode is out of range, i.e. we did not find the requested mode...
-  if (g_pDisplays[mode].BitsPerPixel == 0)
-  {
-    // If we have at least one valid mode....
-    if (g_pDisplays[0].BitsPerPixel != 0)
-    {
-      // Use it.
-      mode = 0;
-    }
-    else
-    {
-      // Return -1.  This may cause the program to crash.
-      mode = - 1;
-    }
-  }
-
-  return mode;
-}
-
 static void RLXAPI ReleaseSurfaces(void)
 {
   SDL_FreeSurface(g_pSurface);
   g_pSurface = NULL;
-  return;
+  g_pRLX->pGX->Surfaces.maxSurface = 0;
 }
 
 static int RLXAPI RegisterMode(GXDISPLAYMODEHANDLE mode)
 {
-  // If we've been given a negative (invalid) mode and we have a valid mode...
-  if ((mode < 0) &&
-      (g_pDisplays[0].BitsPerPixel != 0))
+  if (mode < 0)
   {
-    // Use it.
     mode = 0;
   }
   g_pRLX->pGX->View.DisplayMode = (uint16_t)mode;
   g_pRLX->pGX->Client->GetDisplayInfo(mode);
   V3XRef_HardwareRegister(GET_GX()->View.BytePerPixel);
   return g_pRLX->pGX->Client->SetDisplayMode(mode);
-}
-
-static void RLXAPI Shutdown(void)
-{
-	if (g_pDisplays != NULL)
-	{
-		g_pRLX->mm_heap->free(g_pDisplays);
-	}
-
-	SDL_QuitSubSystem(SDL_INIT_VIDEO);
-}
-
-static int Open(void *hnd)
-{
-	SDL_InitSubSystem(SDL_INIT_VIDEO);
-	return 0;
-}
-
-static unsigned NotifyEvent(enum GX_EVENT_MODE mode, int x, int y)
-{
-    UNUSED(mode);
-    UNUSED(x);
-    UNUSED(y);
-    return mode;
 }
 
 /*------------------------------------------------------------------------
@@ -371,12 +151,14 @@ static unsigned NotifyEvent(enum GX_EVENT_MODE mode, int x, int y)
 static int CreateSurface(int BackBufferCount)
 {
   SYS_ASSERT(g_pSurface == NULL);
-  SYS_ASSERT(g_pDisplays != NULL);
-  SYS_ASSERT(g_Mode != -1);
-  g_pSurface = SDL_SetVideoMode(g_pDisplays[g_Mode].lWidth,
-				g_pDisplays[g_Mode].lHeight,
-				g_pDisplays[g_Mode].BitsPerPixel,
-				SDL_DOUBLEBUF | ((g_pRLX->Video.Config & RLXVIDEO_Windowed) ? 0 : SDL_FULLSCREEN));
+  int w, h;
+  if (SDLVideo_SetWindow(0) != 0)
+  {
+    SYS_Error("Can't create a window: %s", SDL_GetError());
+  }
+  SDLVideo_GetModeSize(&w, &h);
+  g_pSurface = SDL_CreateRGBSurface(0, w, h, 32, 0xff, 0xff00, 0xff0000, 0);
+  g_pRLX->pGX->Surfaces.maxSurface = BackBufferCount;
   return 0;
 }
 
@@ -394,15 +176,12 @@ static void UploadSprite(GXSPRITE *sp, rgb24_t *colorTable, int bpp)
 	if (bpp == 3)
 	{
 	  int BytePerPixel = GET_GX()->View.BytePerPixel;
-	  int RedFieldPosition = GET_GX()->View.ColorMask.RedFieldPosition; // see gx_rgb.c: 465
-	  GET_GX()->View.ColorMask.RedFieldPosition = 8; // Force to BGR conversion
 	  uint8_t * src_buf = (uint8_t*)g_pRLX->mm_std->malloc(sp->LX * sp->LY * BytePerPixel);
 	  g_pRLX->pfSmartConverter(src_buf, NULL, BytePerPixel,
 				   sp->data, colorTable, bpp, sp->LX*sp->LY);
 	  g_pRLX->mm_heap->free(sp->data);
 	  sp->data = src_buf;
 	  bpp = BytePerPixel;
-	  GET_GX()->View.ColorMask.RedFieldPosition = RedFieldPosition; // restore redfield
 	}
 	else
 	if (bpp == 1)
@@ -462,19 +241,19 @@ void GX_EntryPoint(struct RLXSYSTEM *p)
     static GXCLIENTDRIVER driver = {
         Lock,
         Unlock,
-        EnumDisplayList,
+        SDLVideo_EnumDisplayList,
         GetDisplayInfo,
-        SetDisplayMode,
-        SearchDisplayMode,
+        SDLVideo_SetDisplayMode,
+        SDLVideo_SearchDisplayMode,
         CreateSurface,
         ReleaseSurfaces,
         UploadSprite,
         ReleaseSprite,
         UpdateSprite,
         RegisterMode,
-        Shutdown,
-        Open,
-        NotifyEvent,
+        SDLVideo_Shutdown,
+        SDLVideo_Open,
+        SDLVideo_NotifyEvent,
 		"SDL Software Renderer"
     };
 	g_pRLX = p;

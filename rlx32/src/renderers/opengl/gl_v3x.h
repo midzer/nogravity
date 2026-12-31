@@ -97,6 +97,7 @@ __extern_c
 	    void						GL_ResetViewport(void);
 	    void						GL_InstallExtensions();
 		void						GL_FakeViewPort();
+		void						GL_SetWindowSize(int width, int height, int drawWidth, int drawHeight);
 		extern struct RLXSYSTEM *	g_pRLX;
 
 		extern GLbyte				gl_EXT_paletted_texture,

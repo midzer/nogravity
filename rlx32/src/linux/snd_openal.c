@@ -84,6 +84,10 @@ static int Initialize(void *hnd)
   ALCint attrs[3];
   // TODO: Check for failures (generally, not just in this file).
   dev = alcOpenDevice(NULL);
+  if (dev == NULL)
+  {
+    return -1;
+  }
   attrs[0] = ALC_FREQUENCY;
   attrs[1] = RLX.Audio.SR_to_Khz[RLX.Audio.SamplingRate];
   attrs[2] = 0;
@@ -91,7 +95,6 @@ static int Initialize(void *hnd)
   alcMakeContextCurrent(ctxt);
   alDistanceModel(AL_INVERSE_DISTANCE);
   alDopplerFactor(0.f); // No doppler
-  alDopplerVelocity(0.f); // No velocity
 
   RLX.Audio.Config|=RLXAUDIO_Use3D;
   return 0;
@@ -347,7 +350,7 @@ static void StreamRelease(V3XA_STREAM handle)
     alSourceUnqueueBuffers(g_pchannels[g_pstreams[handle].chan].src, 1, &g_pstreams[handle].bufs[g_pstreams[handle].first]);
     alDeleteBuffers(1, &g_pstreams[handle].bufs[g_pstreams[handle].first]);
     g_pstreams[handle].first ++;
-    if (g_pstreams[handle].first > g_nbufsperstream)
+    if (g_pstreams[handle].first >= g_nbufsperstream)
     {
       g_pstreams[handle].first = 0;
     }
@@ -443,7 +446,7 @@ static int StreamPoll(V3XA_STREAM handle)
     g_pstreams[handle].pos += size;
     alDeleteBuffers(1, &g_pstreams[handle].bufs[g_pstreams[handle].first]);
     g_pstreams[handle].first ++;
-    if (g_pstreams[handle].first > g_nbufsperstream)
+    if (g_pstreams[handle].first >= g_nbufsperstream)
     {
       g_pstreams[handle].first = 0;
     }
@@ -477,7 +480,7 @@ static int StreamLoad(V3XA_STREAM handle, void *data, size_t size)
     alBufferData(g_pstreams[handle].bufs[g_pstreams[handle].last], g_pstreams[handle].fmt, data, size, g_pstreams[handle].rate);
     alSourceQueueBuffers(g_pchannels[g_pstreams[handle].chan].src, 1, &g_pstreams[handle].bufs[g_pstreams[handle].last]);
     g_pstreams[handle].last ++;
-    if (g_pstreams[handle].last > g_nbufsperstream)
+    if (g_pstreams[handle].last >= g_nbufsperstream)
     {
       g_pstreams[handle].last = 0;
     }

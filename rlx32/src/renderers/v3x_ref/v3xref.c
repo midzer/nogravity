@@ -224,7 +224,7 @@ static unsigned V3XAPI V3XRef_ZbufferClear(rgb24_t *color, V3XSCALAR z, void *bi
 * DESCRIPTION :
 *
 */
-static unsigned V3XAPI V3XRef_SetState(unsigned command, uint32_t value)
+static unsigned V3XAPI V3XRef_SetState(unsigned command, uintptr_t value)
 {
     switch(command) {
         case V3XCMD_SETZBUFFERSTATE:

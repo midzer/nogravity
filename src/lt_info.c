@@ -47,7 +47,7 @@ static char *YesNo[]={"no", "yes"};
 
 char static *SaveKey(uint8_t *table)
 {
-	char tex[256];
+	static char tex[256];
     char *s=tex;
     int i;
     *s = 0;
@@ -67,6 +67,7 @@ static int ReadKey(char *s, uint8_t *table)
     {
         char te[4];
         sysStrnCpy(te, s, 3);
+        te[3] = 0;
         if (strlen(te)>=2)
         {
             int j;
@@ -155,6 +156,7 @@ void NG_SaveGameInfo(void)
         fprintf(in, "Zbuffer=%s\n", YesNo[g_SGSettings.ZBuffer]);
 		fprintf(in, "ResolutionX=%d\n", (int)g_SGSettings.ResolutionX);
 		fprintf(in, "ResolutionY=%d\n", (int)g_SGSettings.ResolutionY);
+        fprintf(in, "Windowed=%s\n", YesNo[g_SGSettings.Windowed]);
         fprintf(in, "ColorDepth=%d\n", g_SGSettings.ColorDepth);
         fprintf(in, "FrameSkip=%d\n", g_SGSettings.FrameSkip);
 		fprintf(in, "Multisampling=%d\n", g_SGSettings.Multisampling);
@@ -204,6 +206,7 @@ void NG_ReadGameConfig(void)
 
 	g_SGSettings.ResolutionX = 640;
 	g_SGSettings.ResolutionY = 480;
+	g_SGSettings.Windowed = 0;
 
     if ( ReadConfig(tex, &iniFile) == 0 )
     {
@@ -221,6 +224,7 @@ void NG_ReadGameConfig(void)
         {
             g_SGSettings.ResolutionX = (uint16_t)GetCF_long("ResolutionX", &iniFile);
 			g_SGSettings.ResolutionY = (uint16_t)GetCF_long("ResolutionY", &iniFile);
+			g_SGSettings.Windowed = (uint8_t)GetCF_bool("Windowed", &iniFile);
 			g_SGSettings.ColorDepth = (uint8_t)GetCF_long("ColorDepth", &iniFile);
 
             g_SGSettings.Dithering = (uint8_t)GetCF_bool("Dithering", &iniFile);

@@ -141,35 +141,60 @@ void GL_InstallExtensions()
 	glDisable(GL_LIGHTING);
 }
 
+// The game's picture is always 640x480, or 4:3. The rest of the window stays black.
+static int gl_x, gl_y;
+static float gl_mouseScale = 1.f, gl_mouseX, gl_mouseY;
+
 typedef unsigned long (*PFMOUSECALLBACK)(void *);
+typedef void (*PFMOUSESETPOSITION)(uint32_t x, uint32_t y);
 static PFMOUSECALLBACK pMouseCallback;
+static PFMOUSESETPOSITION pMouseSetPosition;
+
+static int Clamp(float value, int limit)
+{
+	return value < 0.f ? 0 : (value > (float)limit ? limit : (int)value);
+}
 
 static unsigned long Update(void *device)
 {
 	MSE_ClientDriver *m = g_pRLX->Control.mouse;
 	unsigned long ret;
 	ret = pMouseCallback(device);
-	m->x = m->x * g_pRLX->pGX->View.lWidth / gl_lx;
-	m->y = m->y * g_pRLX->pGX->View.lHeight / gl_ly;
+	m->x = Clamp((m->x - gl_mouseX) * gl_mouseScale, g_pRLX->pGX->View.lWidth - 1);
+	m->y = Clamp((m->y - gl_mouseY) * gl_mouseScale, g_pRLX->pGX->View.lHeight - 1);
 	return ret;
+}
+
+static void SetPosition(uint32_t x, uint32_t y)
+{
+	pMouseSetPosition((uint32_t)(x / gl_mouseScale + gl_mouseX), (uint32_t)(y / gl_mouseScale + gl_mouseY));
+}
+
+// Size of the window as the mouse sees it, and in pixels
+void GL_SetWindowSize(int width, int height, int drawWidth, int drawHeight)
+{
+	if (width < 1 || height < 1 || drawWidth < 1 || drawHeight < 1)
+		return;
+	gl_lx = drawWidth;
+	gl_ly = drawHeight;
+	if (gl_lx * 3 > gl_ly * 4)
+		gl_lx = gl_ly * 4 / 3;
+	else
+		gl_ly = gl_lx * 3 / 4;
+	gl_x = (drawWidth - gl_lx) / 2;
+	gl_y = (drawHeight - gl_ly) / 2;
+
+	gl_mouseScale = 640.f * drawWidth / ((float)width * gl_lx);
+	gl_mouseX = (float)gl_x * width / drawWidth;
+	gl_mouseY = (float)gl_y * height / drawHeight;
 }
 
 void GL_FakeViewPort()
 {
 	MSE_ClientDriver *m = g_pRLX->Control.mouse;
 
-	gl_lx = g_pRLX->pGX->View.lWidth;
-	gl_ly = g_pRLX->pGX->View.lHeight;
-
 	g_pRLX->pGX->View.lWidth = 640;
 	g_pRLX->pGX->View.lHeight = 480;
-
-	// Slightly scale for wide screen
-	if ((float)g_pRLX->pGX->View.lWidth/ (float)g_pRLX->pGX->View.lHeight >= 1.6f)
-	{
-		g_pRLX->pGX->View.lWidth = 768;
-	}
-
 	g_pRLX->pGX->View.xmax = g_pRLX->pGX->View.lWidth-1;
 	g_pRLX->pGX->View.ymax = g_pRLX->pGX->View.lHeight-1;
 
@@ -177,6 +202,8 @@ void GL_FakeViewPort()
 	{
 		pMouseCallback= m->Update;
 		m->Update = Update;
+		pMouseSetPosition = m->SetPosition;
+		m->SetPosition = SetPosition;
 	}
 }
 
@@ -204,7 +231,7 @@ static unsigned V3XAPI ZbufferClear(rgb24_t *color, V3XSCALAR z, void *bitmap)
     return 1;
 }
 
-static unsigned V3XAPI SetState(unsigned command, uint32_t value)
+static unsigned V3XAPI SetState(unsigned command, uintptr_t value)
 {
     switch(command) {
         case V3XCMD_SETBACKGROUNDCOLOR:
@@ -237,7 +264,7 @@ static int V3XAPI TextureModify(GXSPRITE *sp, uint8_t *bitmap, const rgb24_t *co
 #ifdef __BIG_ENDIAN__
 		GL_RGBA
 #else
-		GL_BGRA_EXT
+		GL_RGBA
 #endif
         ;
     GLenum texture_type = GL_UNSIGNED_BYTE;
@@ -326,7 +353,7 @@ static void V3XAPI *UploadTexture(const GXSPRITE *sp, const rgb24_t *colorTable,
 #ifdef __BIG_ENDIAN__
 		texture_fmt = bp==4 ? GL_RGBA : GL_RGB;
 #else
-		texture_fmt = bp==4 ? GL_BGRA_EXT : GL_BGR_EXT;
+		texture_fmt = bp==4 ? GL_RGBA : GL_RGB;
 #endif
 
 #ifdef USE_ARGB_TEXTURE
@@ -337,7 +364,7 @@ static void V3XAPI *UploadTexture(const GXSPRITE *sp, const rgb24_t *colorTable,
 			g_pRLX->pGX->View.ColorMask.BlueFieldPosition  = 16;
 			g_pRLX->pGX->View.ColorMask.RsvdFieldPosition  = 24;
             texture_type = GL_UNSIGNED_INT_8_8_8_8_REV;
-            texture_fmt = GL_BGRA_EXT;
+            texture_fmt = GL_RGBA;
         }
 #endif
     }
@@ -356,7 +383,7 @@ static void V3XAPI *UploadTexture(const GXSPRITE *sp, const rgb24_t *colorTable,
 	#ifdef __BIG_ENDIAN__
 				texture_fmt = GL_RGB;
 	#else
-				texture_fmt = GL_BGR_EXT;
+				texture_fmt = GL_RGB;
 	#endif
 
 			break;
@@ -365,7 +392,7 @@ static void V3XAPI *UploadTexture(const GXSPRITE *sp, const rgb24_t *colorTable,
 	#ifdef __BIG_ENDIAN__
 				texture_fmt = GL_RGBA;
 	#else
-				texture_fmt = GL_BGRA_EXT;
+				texture_fmt = GL_RGBA;
 	#endif
 			break;
 		}
@@ -409,7 +436,7 @@ static void V3XAPI *UploadTexture(const GXSPRITE *sp, const rgb24_t *colorTable,
 		{
 			glPixelStorei(GL_UNPACK_CLIENT_STORAGE_APPLE, TRUE);
 		}
-		memcpy(hnd->tmpbuf, src_buf, sp->LX*sp->LY*4);
+		memcpy(hnd->tmpbuf, src_buf, sp->LX*sp->LY*(bpp==32 ? 4 : 3));
 	}
 
 #ifdef GL_VERSION_1_2
@@ -828,7 +855,7 @@ V3X_GXSystem V3X_OpenGL=
 
 void GL_ResetViewport(void)
 {
-	glViewport(0, 0, gl_lx, gl_ly);
+	glViewport(gl_x, gl_y, gl_lx, gl_ly);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     glOrtho(0, g_pRLX->pGX->View.lWidth, g_pRLX->pGX->View.lHeight, 0, -1, 1);

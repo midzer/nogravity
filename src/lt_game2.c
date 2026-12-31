@@ -461,7 +461,7 @@ static void NG_AIEnemyPatrolAndFight(V3XOVI *OVI)
         if (data->OVItarget!=OVI)
 			targ=&data->OVItarget->mesh->matrix.v.Pos;
     }
-    // Touch‚ ?
+    // TouchÃ© ?
     V3XVector_Dif(&di, &data->Mv.aim, &nm->pos);
     data->Mv.Dist = V3XVector_LengthSq(&di);
     if (data->Mv.k<=0)
@@ -575,7 +575,7 @@ static void NG_AIEnemyKamikaze(V3XOVI *OVI)
     V3XVector_Dif(&di, &data->Mv.aim, &nm->pos);
 	k = V3XVector_Normalize(&di, &di);
 
-	// Proche, touch‚ ou fin de courbe
+	// Proche, touchÃ© ou fin de courbe
     if ((k<64)&&(data->Mv.k<=0))
     {
         data->Mv.k = 1;
@@ -1136,7 +1136,7 @@ static int LookEventCode(uint8_t code)
                     {
                         switch(pInf->EventType) {
                             case t_ET_SHOOT:
-                            if (!OVI->collisionList) c = 0; // pas touch‚ : on annule
+                            if (!OVI->collisionList) c = 0; // pas touchÃ© : on annule
                             break;
                             case t_ET_DESTROY:
                             c = 0; // pas destruit : on annule
@@ -1284,7 +1284,7 @@ void NG_LevelUpdate(void)
                                 if ((OVIp==g_SGObjects.Sky)&&(OVI->mesh))
 									OVI->mesh->flags|=V3XMESH_EXCPTDYNLIGHT;
 
-                                if (OVIp->state&V3XSTATE_HIDDEN)           // Le parent est cach‚
+                                if (OVIp->state&V3XSTATE_HIDDEN)           // Le parent est cachÃ©
                                 {
                                     if (PIp->Shield<=0)   // ... et plus d'energie
                                     {

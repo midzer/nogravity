@@ -42,6 +42,7 @@ typedef struct
     uint32_t	player;
     int			ResolutionX, ResolutionY, ColorDepth;
     int			ComNumber, ComTime, ComFTime;
+    uint8_t	Windowed;
     uint8_t	VolDIG, VolFX, VolMusic;
     uint8_t	VisualsFx;
 	uint8_t	Interlaced;
@@ -95,13 +96,13 @@ typedef struct
 
 enum {CTRL_Mouse, CTRL_Keyb, CTRL_Joystick};
 
-#ifdef __cpluspluis
+#ifdef __cplusplus
 extern "C" {
     #endif
 	void   NG_SaveGameInfo(void);
 	void   NG_SetGameInfo(void);
 	void   NG_ReadGameConfig(void);
     extern NG_GameSettings g_SGSettings;
-#ifdef __cpluspluis
+#ifdef __cplusplus
 }
 #endif

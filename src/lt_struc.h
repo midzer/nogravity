@@ -71,13 +71,13 @@ enum NGNET
 	SGNET_HASTURN = 0x2, // Notifie rotation
 	SGNET_HASPAUSED = 0x4, // Notifie pause game
 	SGNET_HASRESUMED = 0x8, // Notifie resume game
-	SGNET_HASLEFT = 0x10, // Notifie quitt‚ le jeu
+	SGNET_HASLEFT = 0x10, // Notifie quittÃ© le jeu
 	SGNET_HASDIE = 0x20, // Notifie la mort
-	SGNET_HASWARP = 0x40, // Notifie a warp‚
+	SGNET_HASWARP = 0x40, // Notifie a warpÃ©
 	SGNET_NEWSHOOT = 0x80, // Notifie le tir
 	SGNET_COMMUNICATE = 0x100, // Message
 	SGNET_CHAT = 0x200, // Chat
-	SGNET_HASWON = 0x400, // Notifie a warp‚
+	SGNET_HASWON = 0x400, // Notifie a warpÃ©
 	SGNET_SHIELDCHANGE= 0x800,
 	SGNET_HASRESPAWN = 0x1000, // Notifie la mort
 	SGNET_UPDATEAIM = 0x2000, // Notifie le nbre de aim

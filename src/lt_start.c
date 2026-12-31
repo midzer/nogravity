@@ -1431,7 +1431,7 @@ void NG_GameStart(void)
 
     if ((g_SGGame.IsHost)&&(g_SGSettings.SerialGame))
     {
-        tex[0]= 'œ';
+        tex[0]= '\x9C';
         tex[1]= (char)g_pCurrentGame->episode;
         tex[2]= g_pCurrentGame->level[g_pCurrentGame->episode];
         tex[3]= 0; // security

@@ -446,7 +446,7 @@ static void RLXAPI GL_DownloadSprite(GXSPRITE *sp, rgb24_t *colorTable, int bpp)
 #ifdef __BIG_ENDIAN__
 	 GL_RGBA
 #else
-	 GL_BGRA_EXT
+	 GL_RGBA
 #endif
 	 ;
 
@@ -579,7 +579,7 @@ static unsigned RLXAPI GL_UpdateSprite(GXSPRITE *sp, const uint8_t *bitmap, cons
 #ifdef __BIG_ENDIAN__
 		GL_RGBA
 #else
-		GL_BGRA_EXT
+		GL_RGBA
 #endif
         ;
         GLenum texture_type = GL_UNSIGNED_BYTE;

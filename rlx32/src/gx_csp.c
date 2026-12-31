@@ -81,7 +81,7 @@ static int CSP_Offset2[]={
 * Description :
 *
 */
-#define SpriteGroup_Car2Val(car, type) (type ? CSP_Offset2[(int)(car)] : CSP_Offset[(int)(car)])
+#define SpriteGroup_Car2Val(car, type) (type ? CSP_Offset2[(uint8_t)(car)] : CSP_Offset[(uint8_t)(car)])
 
 /*------------------------------------------------------------------------
 *
@@ -296,7 +296,7 @@ _RLXEXPORTFUNC void CSP_DrawText(const char *texte, int32_t xx, int32_t yy, cons
     {
         switch(*texte) {
             case '\n':
-            case '³':
+            case '\xB3':
             xx = ox;
             yy += Fonte->VSpacing + sp0->LY ;
             break;
@@ -337,11 +337,11 @@ _RLXEXPORTFUNC void CSP_DrawTextC(const char *texte, int xx, int yy, int attr1, 
             CSP_Color(col ? attr2 : attr1);
             break;
             case '\n':
-            case '³':
+            case '\xB3':
             xx = ox;
             yy += Fonte->HSpacing + sp0->LY;
             break;
-            case '©':
+            case '\xA9':
             {
                 int tz = 10*sp0->LX; // Taille tabulation
                 int bz = (xx-ox)/tz;// Nombre de tabulation
@@ -376,11 +376,11 @@ _RLXEXPORTFUNC void CSP_ZoomText(const char *texte, int32_t xx, int32_t yy, int3
     {
         switch(*texte) {
             case '\n':
-            case '³':
+            case '\xB3':
             xx = ox;
             yy += Fonte->HSpacing + ly0;
             break;
-            case '©':
+            case '\xA9':
             xx = ox + (texte-otexte)*lx0;
             break;
             default:

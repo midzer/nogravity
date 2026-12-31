@@ -117,9 +117,12 @@ __end_extern_c
 #define sysMemZero(a, b) sysMemSet(a, 0, b)
 #define sysRand(a)  (rand()%(a))
 
-#ifndef min
-#define min(a,b) ((a)<(b) ? a : b)
-#define max(a,b) ((a)>(b) ? a : b)
+#ifdef __cplusplus
+template <typename A, typename B> constexpr auto min(A a, B b) { return a < b ? a : b; }
+template <typename A, typename B> constexpr auto max(A a, B b) { return a > b ? a : b; }
+#elif !defined min
+#define min(a,b) ((a)<(b) ? (a) : (b))
+#define max(a,b) ((a)>(b) ? (a) : (b))
 #endif
 
 #define randomf(i_max) ((i_max) * (float)rand() / (float)RAND_MAX)

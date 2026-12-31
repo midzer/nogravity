@@ -25,10 +25,8 @@ Linux/SDL Port: 2005 - Matt Williams
 */
 //-------------------------------------------------------------------------
 #include <stdio.h>
-#include <SDL/SDL.h>
-#ifndef __amigaos4__
-#include <sched.h>
-#endif
+#include <SDL2/SDL.h>
+#include <time.h>
 
 #include "_rlx32.h"
 #include "systools.h"
@@ -55,11 +53,13 @@ void timer_snooze(uint32_t t)
   SDL_Delay(t);
 }
 
-// 1 microsecond = 0.001 millisecond
-
 static const int64_t g_iFreq = 1000000;
 
-#define GET_TICK(tmp) *tmp = (((int64_t)SDL_GetTicks()) * 1000)
+// Time in microseconds
+static int64_t GetTick(void)
+{
+	return (int64_t)((double)SDL_GetPerformanceCounter() * (double)g_iFreq / (double)SDL_GetPerformanceFrequency());
+}
 
 // stop timer
 void timer_Stop(SYS_TIMER *tm)
@@ -78,34 +78,29 @@ void timer_Update(SYS_TIMER *tm)
 {
     int64_t ticks_to_wait = tm->iMinFrame ? (int64_t)tm->iMinFrame * g_iFreq / (int64_t)tm->iFreq : (int64_t)0; // in microseconds
     int64_t ticks_passed;
-	int64_t ticks_left;
-	int64_t ticks_min = g_iFreq * (int64_t)10 / (int64_t)1000;
 
-    do
-    {
-        GET_TICK(&tm->tEnd);
+	tm->tEnd = GetTick();
+	ticks_passed = tm->tEnd - tm->tStart;
+
+#ifdef __EMSCRIPTEN__
+	// A browser can't wait here, NextFrame() does it. Calculate as if we had waited.
+	if (ticks_passed < ticks_to_wait)
+		ticks_passed = ticks_to_wait;
+#else
+	while (ticks_passed < ticks_to_wait)
+	{
+		struct timespec left = { 0, (long)(ticks_to_wait - ticks_passed) * 1000L };
+		nanosleep(&left, NULL);
+		tm->tEnd = GetTick();
 		ticks_passed = tm->tEnd - tm->tStart;
-		ticks_left = (int64_t)ticks_to_wait - (int64_t)ticks_passed;
-		if (ticks_left > ticks_min)
-			timer_snooze(1);
-		else
-		{
-			int i=0;
-			for (;i<10;i++)
-				#ifdef __amigaos4__
-					SDL_Delay( 0 );
-				#else
-					sched_yield();
-				#endif
-		}
-
-    }while(ticks_left>=0);
+	}
+#endif
 
 	tm->fFrameDelta = (float)((double)ticks_passed / (double)g_iFreq);
 	tm->fCounter = tm->fFrameDelta * (float) tm->iFreq;
     tm->iCounter = (int32_t)(tm->fCounter * 65535.f);
 
-    GET_TICK(&tm->tStart);
+    tm->tStart = GetTick();
 }
 
 void timer_Start(SYS_TIMER *tm, int iFreq, int iMinFrame)
@@ -113,14 +108,14 @@ void timer_Start(SYS_TIMER *tm, int iFreq, int iMinFrame)
 	tm->iFreq = iFreq;
 	tm->iMinFrame = iMinFrame;
 
-    GET_TICK(&tm->tStart);
+    tm->tStart = GetTick();
     timer_Update(tm);
 }
 
 int32_t thread_begin(SYS_THREAD *pThread, enum SYS_THREAD_PRIORITY_ENUM priority)
 {
   pThread->nStatus = 0;
-  pThread->hThread = (void *)SDL_CreateThread((int(*)(void *))pThread->pFunc, pThread->pArgument);
+  pThread->hThread = (void *)SDL_CreateThread((int(*)(void *))pThread->pFunc, "music", pThread->pArgument);
   if (pThread->hThread != NULL)
   {
     pThread->nStatus = 1;

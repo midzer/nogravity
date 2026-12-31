@@ -185,7 +185,7 @@ static void trimSpace(char *str)
 {
     char    *orgStr = str;
     while( isspace(*str) ) str++;
-    sysStrCpy(orgStr, str);
+    if (str != orgStr) memmove(orgStr, str, strlen(str)+1);
 }
 
 /*------------------------------------------------------------------------
